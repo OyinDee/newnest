@@ -18,7 +18,7 @@ const toBool = (value: unknown, fallback: boolean): boolean =>
         database: config.get<string>('DB_NAME'),
         autoLoadEntities: true,
         synchronize: toBool(config.get('DB_SYNCHRONIZE'), true),
-        ssl: toBool(config.get('DB_SSL'), false)
+        ssl: toBool(config.get('DB_SSL'), true)
           ? { rejectUnauthorized: false }
           : false,
       }),
