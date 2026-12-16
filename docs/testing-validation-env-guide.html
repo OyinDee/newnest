@@ -1,0 +1,1151 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Testing, Validation & Environment in NestJS</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, "Segoe UI", sans-serif; color: #000; background: #fff; line-height: 1.5; font-size: 10.5pt; margin: 0; }
+  h1 { font-size: 22pt; margin: 0 0 8px; line-height: 1.2; }
+  h2 { font-size: 14pt; margin: 24px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #000; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; page-break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 12px 0 4px; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 10px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.2pt; }
+  pre { border: 1px solid #000; padding: 9px 11px; font-family: Consolas, "Courier New", monospace; font-size: 8.3pt; line-height: 1.42; white-space: pre-wrap; word-wrap: break-word; margin: 8px 0 12px; page-break-inside: avoid; background: #fff; color: #000; }
+  pre code { background: transparent; padding: 0; font-size: inherit; }
+  .cover { border: 2px solid #000; padding: 22px 24px; margin-bottom: 18px; }
+  .cover p { margin: 6px 0 0; }
+  .cover .tag { font-size: 8.5pt; letter-spacing: 1px; font-weight: 700; margin-bottom: 8px; text-transform: uppercase; }
+  .plain, .warn, .good { border: 1px solid #000; padding: 8px 11px; margin: 10px 0; }
+  .plain b, .warn b, .good b { display: block; margin-bottom: 2px; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 9.2pt; page-break-inside: avoid; }
+  th { text-align: left; padding: 6px 8px; border: 1px solid #000; font-weight: 700; }
+  td { padding: 6px 8px; border: 1px solid #000; vertical-align: top; }
+  .toc { border: 1px solid #000; padding: 10px 18px; margin: 12px 0 8px; }
+  .toc ol { margin: 4px 0; }
+  .qa { margin: 9px 0; page-break-inside: avoid; }
+  .qa .q { font-weight: 700; }
+  .qa .a { margin: 2px 0 0; }
+  .footer-note { margin-top: 22px; font-size: 8.8pt; border-top: 1px solid #000; padding-top: 6px; }
+  .checklist li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="tag">INTERVIEW PREP + REFERENCE</div>
+  <h1>Testing, Validation &amp; Environment in NestJS</h1>
+  <p>How to write and generate tests, how validation works from the request body to the database, and how environment variables are loaded, checked and used. Written for this <code>newnest</code> starter: NestJS 12, ESM, TypeScript 6, Vitest, TypeORM, PostgreSQL and Joi.</p>
+</div>
+
+<div class="toc">
+  <b>What is inside</b>
+  <ol>
+    <li>What the other guides cover, and what this one adds</li>
+    <li>The testing map: unit, integration and end-to-end</li>
+    <li>Generating test files with the Nest CLI</li>
+    <li>Writing unit tests in this project</li>
+    <li>End-to-end tests with Supertest</li>
+    <li>Running e2e tests against a separate test database</li>
+    <li>Validation end to end</li>
+    <li>DTO validation patterns and pitfalls</li>
+    <li>Environment variables and ConfigService</li>
+    <li>Testing validation and env rules</li>
+    <li>Jobs, workers and heartbeats</li>
+    <li>Gaps and things not documented elsewhere</li>
+    <li>Command cheat sheet</li>
+    <li>Interview questions and short answers</li>
+    <li>Checklist</li>
+  </ol>
+</div>
+
+<h2>1. What the other guides cover, and what this one adds</h2>
+<p>The three existing guides cover project setup, building a feature module end to end, and Swagger documentation. The setup guide shows the Joi schema and mentions the global <code>ValidationPipe</code>, but it does not show how to test any of it or what happens with tricky inputs.</p>
+<table>
+  <tr><th>Topic</th><th>Already covered</th><th>Added in this guide</th></tr>
+  <tr><td>Setup and packages</td><td>Project setup guide</td><td>Only the test and config details</td></tr>
+  <tr><td>Modules, controllers, services</td><td>Module guide</td><td>How to unit test each piece with mocks</td></tr>
+  <tr><td>Request validation</td><td>Short mentions in module and Swagger guides</td><td>Global pipe options, decorator patterns, error shape, testing 400 responses</td></tr>
+  <tr><td>Environment variables</td><td>Joi schema shown in setup guide</td><td>Joi defaults and coercion, <code>getOrThrow</code>, test env, secrets, missing <code>CORS_ORIGIN</code></td></tr>
+  <tr><td>Tests</td><td>One optional line in the module guide</td><td>Unit tests, e2e tests, mocks, guards, test database, running every test script</td></tr>
+  <tr><td>Scaffold leftovers and limits</td><td>Brief README notes</td><td>What is not built yet: migrations, rate limiting, helmet, refresh tokens, <code>@nestjs/observe</code></td></tr>
+</table>
+<div class="plain"><b>The project's current test state</b>There is one unit test file, <code>src/health/health.controller.spec.ts</code>, and one e2e file, <code>test/app.e2e-spec.ts</code>. All four tests pass when Postgres is running. Coverage and e2e scripts are already wired in <code>package.json</code>.</div>
+
+<h2>2. The testing map: unit, integration and end-to-end</h2>
+<table>
+  <tr><th>Type</th><th>What runs</th><th>Speed</th><th>In this project</th></tr>
+  <tr><td>Unit test</td><td>One class or function, dependencies mocked with <code>vi.fn()</code>. No Nest app, no database.</td><td>Milliseconds</td><td><code>*.spec.ts</code> run by <code>npm test</code></td></tr>
+  <tr><td>Integration or module test</td><td>A <code>TestingModule</code> with a real controller, service and guard, but mocked repository or a test database.</td><td>Fast to medium</td><td>Also <code>*.spec.ts</code></td></tr>
+  <tr><td>End-to-end (e2e)</td><td>The full <code>AppModule</code>, real HTTP layer through Supertest, real Postgres connection.</td><td>Seconds</td><td><code>*.e2e-spec.ts</code> run by <code>npm run test:e2e</code></td></tr>
+</table>
+<p>Use the pyramid: many unit tests for business rules, a few module tests for wiring, and a small set of e2e tests for the critical routes such as register, login, protected routes and validation errors.</p>
+
+<h3>How Vitest is configured here</h3>
+<pre><code>// vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  resolve: { tsconfigPaths: true },
+  test: {
+    globals: true,
+    root: './',
+    include: ['**/*.spec.ts'],
+  },
+});</code></pre>
+<pre><code>// vitest.config.e2e.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  resolve: { tsconfigPaths: true },
+  test: {
+    globals: true,
+    root: './',
+    include: ['**/*.e2e-spec.ts'],
+  },
+});</code></pre>
+<ul>
+  <li><code>globals: true</code> and <code>"types": ["vitest/globals", "node"]</code> in <code>tsconfig.json</code> mean you do not import <code>describe</code>, <code>it</code>, <code>expect</code> or <code>vi</code> in test files.</li>
+  <li>Unit tests match <code>*.spec.ts</code>. The e2e file is named <code>app.e2e-spec.ts</code>, which does not match <code>*.spec.ts</code> because of the hyphen, so <code>npm test</code> never tries to start Postgres for e2e.</li>
+  <li>Name new unit tests <code>name.spec.ts</code> next to the file they test. Name e2e tests <code>name.e2e-spec.ts</code> under <code>test/</code>.</li>
+  <li><code>resolve.tsconfigPaths: true</code> lets tests use any path aliases added to <code>tsconfig.json</code>.</li>
+</ul>
+
+<h3>Test scripts in package.json</h3>
+<table>
+  <tr><th>Command</th><th>What it does</th><th>Needs Postgres?</th></tr>
+  <tr><td><code>npm test</code></td><td>Run all <code>*.spec.ts</code> once with Vitest</td><td>No</td></tr>
+  <tr><td><code>npm run test:watch</code></td><td>Re-run unit tests on save</td><td>No</td></tr>
+  <tr><td><code>npm run test:cov</code></td><td>Run unit tests with V8 coverage report</td><td>No</td></tr>
+  <tr><td><code>npm run test:debug</code></td><td>Run Vitest under the Node inspector, single process</td><td>No</td></tr>
+  <tr><td><code>npm run test:e2e</code></td><td>Run <code>*.e2e-spec.ts</code> with the e2e config</td><td>Yes, healthy database</td></tr>
+</table>
+<h2>3. Generating test files with the Nest CLI</h2>
+<p>The Nest CLI creates a spec file beside every class it generates. This project uses NestJS 12 schematics. A dry run shows exactly what will be created without touching files:</p>
+<pre><code>npx nest g service demo --dry-run
+npx nest g controller demo --dry-run
+npx nest g resource demo --dry-run --no-interactive</code></pre>
+<p>What each generator creates for this project:</p>
+<table>
+  <tr><th>Command</th><th>Files created</th><th>Use when</th></tr>
+  <tr><td><code>nest g service posts</code></td><td><code>posts.service.ts</code> and <code>posts.service.spec.ts</code></td><td>New service with a starter unit test</td></tr>
+  <tr><td><code>nest g controller posts</code></td><td><code>posts.controller.ts</code> and <code>posts.controller.spec.ts</code></td><td>New controller with a starter test</td></tr>
+  <tr><td><code>nest g resource posts</code></td><td>Controller, service, module, DTOs, entity, both spec files, and updates <code>AppModule</code></td><td>Full REST resource skeleton</td></tr>
+  <tr><td><code>nest g service posts --no-spec</code></td><td>Service only, no spec file</td><td>When tests already exist or are not wanted</td></tr>
+</table>
+<div class="plain"><b>What the generated spec contains</b>The CLI writes a small <code>Test.createTestingModule</code> unit test that expects the class to exist. Treat it as a starting point, not a finished test. The CLI does not generate e2e tests under <code>test/</code>; add those by hand using <code>*.e2e-spec.ts</code> so <code>npm run test:e2e</code> picks them up.</div>
+<p>After generating a resource, delete or rewrite placeholder methods that return strings. The generated spec files often expect methods that do not exist yet until you implement the service and controller.</p>
+
+<h2>4. Writing unit tests in this project</h2>
+<h3>Example already in the project: HealthController</h3>
+<pre><code>// src/health/health.controller.spec.ts
+describe('HealthController', () =&gt; {
+  it('reports ok when the database responds', async () =&gt; {
+    const query = vi.fn().mockResolvedValue([{ '?column?': 1 }]);
+    const controller = new HealthController({ query } as unknown as DataSource);
+
+    await expect(controller.check()).resolves.toEqual({ status: 'ok', database: 'up' });
+    expect(query).toHaveBeenCalledWith('SELECT 1');
+  });
+
+  it('throws 503 when the database is unreachable', async () =&gt; {
+    const query = vi.fn().mockRejectedValue(new Error('connection refused'));
+    const controller = new HealthController({ query } as unknown as DataSource);
+
+    await expect(controller.check()).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+});</code></pre>
+<p>This is a pure unit test: no Nest app and no real database. It proves both branches of the controller logic.</p>
+
+<h3>Unit testing a service that uses a TypeORM repository</h3>
+<p><code>UsersService</code> depends on <code>Repository&lt;User&gt;</code>. Create a plain object with <code>vi.fn()</code> methods and pass it in with <code>as unknown as Repository&lt;User&gt;</code>. You only need to mock methods used by the test.</p>
+<pre><code>// src/users/users.service.spec.ts
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import type { Repository } from 'typeorm';
+import { UsersService } from './users.service.js';
+import type { User } from './entities/user.entity.js';
+
+describe('UsersService', () =&gt; {
+  let service: UsersService;
+  let repo: {
+    findOne: ReturnType&lt;typeof vi.fn&gt;;
+    find: ReturnType&lt;typeof vi.fn&gt;;
+    create: ReturnType&lt;typeof vi.fn&gt;;
+    save: ReturnType&lt;typeof vi.fn&gt;;
+    delete: ReturnType&lt;typeof vi.fn&gt;;
+  };
+
+  beforeEach(() =&gt; {
+    repo = {
+      findOne: vi.fn(),
+      find: vi.fn(),
+      create: vi.fn((value: Partial&lt;User&gt;) =&gt; value),
+      save: vi.fn(async (value: Partial&lt;User&gt;) =&gt; ({
+        id: '11111111-1111-4111-8111-111111111111',
+        role: 'user',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        ...value,
+      })),
+      delete: vi.fn(),
+    };
+    service = new UsersService(repo as unknown as Repository&lt;User&gt;);
+  });
+
+  it('normalises email and name and hashes the password', async () =&gt; {
+    repo.findOne.mockResolvedValue(null);
+
+    const result = await service.create({
+      email: ' Ada@Example.com ',
+      password: 'Password123!',
+      name: ' Ada ',
+    });
+
+    expect(repo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: 'ada@example.com',
+        name: 'Ada',
+        passwordHash: expect.any(String),
+      }),
+    );
+    expect(repo.create.mock.calls[0][0].passwordHash).not.toBe('Password123!');
+    expect(result).not.toHaveProperty('passwordHash');
+  });
+
+  it('rejects a duplicate email with 409', async () =&gt; {
+    repo.findOne.mockResolvedValue({ id: 'existing', email: 'ada@example.com' } as User);
+
+    await expect(
+      service.create({ email: 'ada@example.com', password: 'Password123!', name: 'Ada' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('throws 404 when a user id is missing', async () =&gt; {
+    repo.findOne.mockResolvedValue(null);
+    await expect(service.findById('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('throws 404 when delete affects no rows', async () =&gt; {
+    repo.delete.mockResolvedValue({ affected: 0 });
+    await expect(service.remove('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+});</code></pre>
+
+<h3>Testing AuthService with mocked dependencies</h3>
+<pre><code>// src/auth/auth.service.spec.ts
+import { UnauthorizedException } from '@nestjs/common';
+import type { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcryptjs';
+import { AuthService } from './auth.service.js';
+import type { UsersService } from '../users/users.service.js';
+
+describe('AuthService', () =&gt; {
+  it('rejects a wrong password with 401', async () =&gt; {
+    const passwordHash = await bcrypt.hash('Password123!', 4);
+    const usersService = {
+      findByEmailWithPassword: vi.fn().mockResolvedValue({
+        id: 'u1',
+        email: 'ada@example.com',
+        name: 'Ada',
+        role: 'user',
+        passwordHash,
+      }),
+    };
+    const jwtService = { signAsync: vi.fn() };
+    const service = new AuthService(
+      usersService as unknown as UsersService,
+      jwtService as unknown as JwtService,
+    );
+
+    await expect(
+      service.login({ email: 'ada@example.com', password: 'wrong' }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(jwtService.signAsync).not.toHaveBeenCalled();
+  });
+});</code></pre>
+
+<h3>Testing the JWT guard</h3>
+<pre><code>// src/auth/guards/jwt-auth.guard.spec.ts
+import { UnauthorizedException } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
+import type { JwtService } from '@nestjs/jwt';
+import { JwtAuthGuard } from './jwt-auth.guard.js';
+
+function contextFor(headers: Record&lt;string, string | undefined&gt;) {
+  const request = { headers, user: undefined as unknown };
+  const context = {
+    switchToHttp: () =&gt; ({ getRequest: () =&gt; request }),
+  } as unknown as ExecutionContext;
+  return { context, request };
+}
+
+describe('JwtAuthGuard', () =&gt; {
+  it('rejects a missing bearer token', async () =&gt; {
+    const guard = new JwtAuthGuard({ verifyAsync: vi.fn() } as unknown as JwtService);
+    await expect(guard.canActivate(contextFor({}).context)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
+
+  it('attaches the verified payload to request.user', async () =&gt; {
+    const jwtService = {
+      verifyAsync: vi.fn().mockResolvedValue({ sub: 'u1', email: 'ada@example.com' }),
+    };
+    const guard = new JwtAuthGuard(jwtService as unknown as JwtService);
+    const { context, request } = contextFor({ authorization: 'Bearer good-token' });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+    expect(request.user).toEqual({ sub: 'u1', email: 'ada@example.com' });
+  });
+});</code></pre>
+
+<h3>Testing a controller through a TestingModule</h3>
+<p>When the controller has guards or pipes, use <code>Test.createTestingModule</code> and override the guard so the unit test is not blocked by auth:</p>
+<pre><code>const moduleRef = await Test.createTestingModule({
+  controllers: [UsersController],
+  providers: [
+    { provide: UsersService, useValue: { findAll: vi.fn().mockResolvedValue([]) } },
+  ],
+})
+  .overrideGuard(JwtAuthGuard)
+  .useValue({ canActivate: () =&gt; true })
+  .compile();
+
+const controller = moduleRef.get(UsersController);
+const users = await controller.findAll();
+expect(users).toEqual([]);</code></pre>
+<h2>5. End-to-end tests with Supertest</h2>
+<p>An e2e test boots the full <code>AppModule</code>, which connects to the real Postgres database from <code>.env</code>. <code>main.ts</code> does not run in tests, so the test must add the global prefix, validation pipe and exception filter itself. The existing <code>test/app.e2e-spec.ts</code> already does this for the health route.</p>
+<div class="warn"><b>Global setup must match main.ts</b>The current e2e file sets <code>whitelist</code> and <code>forbidNonWhitelisted</code> on its pipe but not <code>transform: true</code>. Add <code>transform: true</code> when the test covers query DTOs or numeric conversion, so the test behaves like the running app.</div>
+<pre><code>// test/auth-users.e2e-spec.ts
+import { ValidationPipe } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { DataSource } from 'typeorm';
+import { AppModule } from '../src/app.module.js';
+import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter.js';
+
+describe('Auth and users (e2e)', () =&gt; {
+  let app: INestApplication&lt;App&gt;;
+  let dataSource: DataSource;
+  let server: App;
+  const email = `e2e-${Date.now()}@example.com`;
+  const password = 'Password123!';
+  let token = '';
+  let userId = '';
+
+  beforeAll(async () =&gt; {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
+    app.useGlobalFilters(new AllExceptionsFilter());
+    await app.init();
+
+    dataSource = app.get(DataSource);
+    server = app.getHttpServer();
+  });
+
+  afterAll(async () =&gt; {
+    await dataSource.query('DELETE FROM users WHERE email LIKE $1', ['e2e-%@example.com']);
+    await app.close();
+  });
+
+  it('rejects an invalid body with a 400 JSON error', async () =&gt; {
+    const res = await request(server)
+      .post('/api/auth/register')
+      .send({ email: 'not-an-email', password: 'short' })
+      .expect(400);
+
+    expect(Array.isArray(res.body.message)).toBe(true);
+    expect(res.body.message.join(' ')).toContain('email');
+    expect(res.body).toMatchObject({ statusCode: 400, error: 'Bad Request' });
+    expect(res.body.timestamp).toBeDefined();
+    await request(server)
+      .post('/api/auth/register')
+      .send({ email, password, name: 'E2E User', isAdmin: true })
+      .expect(400);
+  });
+
+  it('registers a user, logs in and returns the profile', async () =&gt; {
+    const registered = await request(server)
+      .post('/api/auth/register')
+      .send({ email, password, name: 'E2E User' })
+      .expect(201);
+
+    token = registered.body.accessToken;
+    userId = registered.body.user.id;
+    expect(token).toBeTruthy();
+    expect(registered.body.user).not.toHaveProperty('passwordHash');
+
+    await request(server)
+      .post('/api/auth/login')
+      .send({ email, password })
+      .expect(200)
+      .expect((res) =&gt; expect(res.body.accessToken).toBeTruthy());
+
+    await request(server)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200)
+      .expect((res) =&gt; expect(res.body.email).toBe(email));
+  });
+
+  it('blocks protected routes without a token', async () =&gt; {
+    const res = await request(server).get('/api/users').expect(401);
+    expect(res.body).toMatchObject({
+      statusCode: 401,
+      error: 'Unauthorized',
+      path: '/api/users',
+    });
+  });
+
+  it('rejects an invalid uuid and deletes with 204', async () =&gt; {
+    await request(server)
+      .get('/api/users/not-a-uuid')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(400);
+
+    await request(server)
+      .delete(`/api/users/${userId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(204);
+  });
+});</code></pre>
+<ul>
+  <li>Use a unique email per run, such as <code>e2e-${Date.now()}@example.com</code>, so repeated runs do not hit the unique email constraint.</li>
+  <li>Clean up rows in <code>afterAll</code> through <code>app.get(DataSource)</code>. Do not assume the database is empty.</li>
+  <li><code>DELETE /api/users/:id</code> returns 204 because the controller uses <code>@HttpCode(HttpStatus.NO_CONTENT)</code>.</li>
+  <li>The global prefix is <code>/api</code>. Swagger is separate at <code>/docs</code> and is not behind the prefix.</li>
+</ul>
+
+<h2>6. Running e2e tests against a separate test database</h2>
+<p>By default <code>npm run test:e2e</code> uses <code>.env</code> and writes to your development database <code>newnest</code>. For safe testing, create a second database once and point the e2e run at it. Process environment variables take precedence over <code>.env</code> when <code>@nestjs/config</code> loads values.</p>
+<pre><code># Create the test database inside the running Docker container
+docker exec newnest-postgres createdb -U postgres newnest_test
+
+# PowerShell: run e2e against the test database
+$env:DB_NAME = 'newnest_test'
+npm run test:e2e
+Remove-Item Env:DB_NAME
+
+# cmd.exe
+set DB_NAME=newnest_test &amp;&amp; npm run test:e2e
+
+# Git Bash or macOS or Linux
+DB_NAME=newnest_test npm run test:e2e</code></pre>
+<p>Because <code>DB_SYNCHRONIZE=true</code> in <code>.env</code>, the e2e boot creates the tables in the test database automatically. Drop and recreate the test database whenever you want a clean slate:</p>
+<pre><code>docker exec newnest-postgres dropdb -U postgres newnest_test
+docker exec newnest-postgres createdb -U postgres newnest_test</code></pre>
+<div class="plain"><b>Optional: a dedicated .env.test</b>This project currently loads <code>.env</code> only. To support <code>.env.test</code>, change <code>ConfigModule.forRoot</code> in <code>src/app.module.ts</code> to:<br>
+<code>envFilePath: [`.env.${process.env.NODE_ENV ?? 'development'}`, '.env']</code><br>
+The first file wins, and real <code>process.env</code> values still override both. Then run with <code>NODE_ENV=test</code> and create <code>.env.test</code> with <code>DB_NAME=newnest_test</code>. Keep <code>.env.test</code> out of git too.</div>
+<p>Do not run e2e tests in parallel against the same database without unique data. A single Vitest worker is the safe default. If tests share rows, clean up in <code>afterEach</code> or use unique emails per test.</p>
+
+<h2>7. Validation end to end</h2>
+<p>Validation happens at three levels in this project:</p>
+<table>
+  <tr><th>Input</th><th>Mechanism</th><th>Example</th></tr>
+  <tr><td>Environment variables</td><td>Joi schema passed to <code>ConfigModule.forRoot</code></td><td><code>src/config/env.validation.ts</code></td></tr>
+  <tr><td>Request body</td><td>Global <code>ValidationPipe</code> plus class-validator decorators on DTOs</td><td><code>RegisterDto</code>, <code>CreateUserDto</code>, <code>UpdateUserDto</code></td></tr>
+  <tr><td>Route params and query strings</td><td>Built-in pipes such as <code>ParseUUIDPipe</code>, or query DTOs with <code>@Type()</code></td><td><code>@Param('id', ParseUUIDPipe)</code></td></tr>
+</table>
+<h3>The global ValidationPipe in main.ts</h3>
+<pre><code>app.useGlobalPipes(
+  new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+  }),
+);</code></pre>
+<table>
+  <tr><th>Option</th><th>What it does</th><th>Effect when a client sends extra fields</th></tr>
+  <tr><td><code>whitelist: true</code></td><td>Removes properties that have no validation decorator on the DTO</td><td>Extras are silently stripped</td></tr>
+  <tr><td><code>forbidNonWhitelisted: true</code></td><td>Turns unknown properties into a validation error instead of stripping them</td><td>Request returns 400</td></tr>
+  <tr><td><code>transform: true</code></td><td>Converts plain JSON into a DTO class instance and applies <code>@Type()</code> conversions</td><td>Numbers and booleans in query strings become real numbers and booleans</td></tr>
+</table>
+<p>With all three enabled, a body with an unexpected <code>isAdmin</code> field is rejected before the controller runs. A body with <code>email: "not-an-email"</code> returns 400 with a <code>message</code> array. DTO type annotations such as <code>email: string</code> are not runtime checks by themselves; the decorators are what enforce rules.</p>
+
+<h3>What a validation error looks like</h3>
+<pre><code>{
+  "statusCode": 400,
+  "error": "Bad Request",
+  "message": [
+    "email must be an email",
+    "password must be longer than or equal to 8 characters",
+    "name must be a string"
+  ],
+  "path": "/api/auth/register",
+  "timestamp": "2026-12-15T17:00:00.000Z"
+}</code></pre>
+<p>The global <code>AllExceptionsFilter</code> normalises every error into <code>{ statusCode, error, message, path, timestamp }</code>. Without it, Nest returns its default error body and unknown errors would not have the same shape.</p>
+
+<h3>Validating params and query strings</h3>
+<pre><code>// Route param: reject anything that is not a UUID with 400
+findOne(@Param('id', ParseUUIDPipe) id: string) {}
+
+// Query DTO: query values arrive as strings, so convert with @Type
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
+
+export class ListUsersQueryDto {
+  @IsOptional()
+  @Type(() =&gt; Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @Type(() =&gt; Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+// Controller
+findAll(@Query() query: ListUsersQueryDto) {}</code></pre>
+<div class="warn"><b>Two common mistakes</b>1. Forgetting <code>@Type(() =&gt; Number)</code> on a query DTO means <code>page</code> arrives as the string "2" and <code>@IsInt()</code> fails. 2. Forgetting <code>@IsOptional()</code> makes optional fields required. Test both cases with Supertest.</div>
+<h2>8. DTO validation patterns and pitfalls</h2>
+<p>This project already has <code>CreateUserDto</code>, <code>UpdateUserDto</code>, <code>RegisterDto</code> and <code>LoginDto</code>. They show the minimum pattern. Here are the pieces you will need as the API grows.</p>
+<table>
+  <tr><th>Rule</th><th>Decorator</th><th>Notes</th></tr>
+  <tr><td>String present</td><td><code>@IsString()</code></td><td>Rejects numbers, objects and null</td></tr>
+  <tr><td>String length</td><td><code>@Length(1, 100)</code>, <code>@MinLength(8)</code>, <code>@MaxLength(100)</code></td><td>Applies to strings only</td></tr>
+  <tr><td>Email</td><td><code>@IsEmail()</code></td><td>Does not trim or lowercase; do that in the service</td></tr>
+  <tr><td>Optional field</td><td><code>@IsOptional()</code></td><td>Skips other validators when value is undefined or null</td></tr>
+  <tr><td>Numbers</td><td><code>@IsInt()</code>, <code>@Min()</code>, <code>@Max()</code></td><td>Add <code>@Type(() =&gt; Number)</code> for query and param DTOs</td></tr>
+  <tr><td>Boolean</td><td><code>@IsBoolean()</code></td><td>Add <code>@Type(() =&gt; Boolean)</code> or a custom transform for query strings</td></tr>
+  <tr><td>UUID</td><td><code>@IsUUID()</code></td><td>For route params prefer <code>ParseUUIDPipe</code></td></tr>
+  <tr><td>Enums</td><td><code>@IsEnum(Role)</code></td><td>Use a TypeScript enum or const object</td></tr>
+  <tr><td>Arrays</td><td><code>@IsArray()</code>, <code>@ArrayMinSize(1)</code></td><td>Element validation needs <code>@ValidateNested({ each: true })</code></td></tr>
+  <tr><td>Nested objects</td><td><code>@ValidateNested()</code> plus <code>@Type(() =&gt; ChildDto)</code></td><td>Without <code>@Type</code>, nested rules do not run</td></tr>
+  <tr><td>Patterns and dates</td><td><code>@Matches(/.../)</code>, <code>@IsDateString()</code></td><td>Use when a strict format is required</td></tr>
+</table>
+<h3>Update DTOs with PartialType</h3>
+<pre><code>import { PartialType } from '@nestjs/swagger';
+import { CreateUserDto } from './create-user.dto.js';
+
+export class UpdateUserDto extends PartialType(CreateUserDto) {}</code></pre>
+<p><code>PartialType</code> makes every rule optional, which is what PATCH needs. This project imports it from <code>@nestjs/swagger</code> because Swagger is installed. If you do not want Swagger coupling, use the same helper from <code>@nestjs/mapped-types</code>. Do not write an empty <code>UpdateUserDto</code> class with no decorators: with <code>whitelist: true</code>, every field sent to PATCH would be stripped or rejected.</p>
+<h3>Custom error messages</h3>
+<pre><code>@IsEmail({}, { message: 'email must be a valid address' })
+email: string;
+
+@MinLength(8, { message: 'password must have at least 8 characters' })
+password: string;</code></pre>
+<p>Custom messages show up in the <code>message</code> array of the 400 response. Keep them clear and consistent. For fields that need several messages, class-validator collects one message per failed decorator.</p>
+<h3>Validation is not sanitisation</h3>
+<p><code>@IsEmail()</code> accepts values with surrounding spaces in some cases, and <code>@IsString()</code> accepts strings containing HTML or scripts. This project trims and lowercases email and trims name inside <code>UsersService</code>. It does not strip HTML. Validation checks shape and rules; sanitisation and output encoding are separate concerns. Never pass raw request bodies straight into the database.</p>
+<h3>When to write a custom validator</h3>
+<p>Use a custom decorator only when no built-in combines the rule you need, for example "password must contain a letter and a number". Write a class-validator constraint class or a small regex with <code>@Matches()</code>. Keep business rules that need the database, such as "email already exists", in the service, where they return <code>ConflictException</code> (409) rather than a 400 validation error.</p>
+
+<h2>9. Environment variables and ConfigService</h2>
+<h3>How this project loads config</h3>
+<pre><code>// src/app.module.ts
+ConfigModule.forRoot({
+  isGlobal: true,
+  validationSchema: envValidationSchema,
+}),</code></pre>
+<ul>
+  <li><code>isGlobal: true</code> means any module can inject <code>ConfigService</code> without importing <code>ConfigModule</code> again.</li>
+  <li><code>@nestjs/config</code> loads <code>.env</code> from the project root by default. Real <code>process.env</code> values take precedence over values in <code>.env</code>.</li>
+  <li>The Joi schema runs at startup before the app listens. If anything is missing, has the wrong type, or fails a rule, the process exits with an error naming the variable.</li>
+  <li>Keep real values in <code>.env</code>, which is git-ignored. Commit <code>.env.example</code> with placeholders and the same keys.</li>
+  <li>On a fresh clone, copy <code>.env.example</code> to <code>.env</code> before starting.</li>
+</ul>
+<h3>Every variable the code reads</h3>
+<table>
+  <tr><th>Variable</th><th>Joi rule</th><th>Default</th><th>Used by</th></tr>
+  <tr><td><code>NODE_ENV</code></td><td>One of development, test, production</td><td>development</td><td>Conventions and tooling</td></tr>
+  <tr><td><code>PORT</code></td><td>Valid port number</td><td>3000</td><td><code>main.ts</code> listen port</td></tr>
+  <tr><td><code>DB_HOST</code></td><td>String</td><td>localhost</td><td><code>DatabaseModule</code></td></tr>
+  <tr><td><code>DB_PORT</code></td><td>Valid port number</td><td>5432 in Joi; 55432 in <code>.env.example</code></td><td><code>DatabaseModule</code></td></tr>
+  <tr><td><code>DB_USER</code></td><td>Required string</td><td>none</td><td><code>DatabaseModule</code></td></tr>
+  <tr><td><code>DB_PASSWORD</code></td><td>String, empty allowed</td><td>empty</td><td><code>DatabaseModule</code></td></tr>
+  <tr><td><code>DB_NAME</code></td><td>Required string</td><td>none</td><td><code>DatabaseModule</code></td></tr>
+  <tr><td><code>DB_SYNCHRONIZE</code></td><td>Boolean</td><td>true</td><td>TypeORM synchronize</td></tr>
+  <tr><td><code>DB_SSL</code></td><td>Boolean</td><td>false</td><td>TypeORM SSL connection</td></tr>
+  <tr><td><code>JWT_SECRET</code></td><td>Required string, at least 16 characters</td><td>none</td><td><code>AuthModule</code> with <code>getOrThrow</code></td></tr>
+  <tr><td><code>JWT_EXPIRES_IN</code></td><td>String</td><td>1d</td><td><code>AuthModule</code> sign options</td></tr>
+  <tr><td><code>CORS_ORIGIN</code></td><td>Not in Joi schema; allowed by <code>.unknown(true)</code></td><td>* in code</td><td><code>main.ts</code> CORS origin</td></tr>
+</table>
+<div class="warn"><b>CORS_ORIGIN is read but missing from .env.example</b><code>main.ts</code> calls <code>config.get&lt;string&gt;('CORS_ORIGIN', '*')</code>, but neither the Joi schema nor <code>.env.example</code> lists <code>CORS_ORIGIN</code>. It works because the schema ends with <code>.unknown(true)</code> and the code has a fallback. If you deploy a frontend on another origin, add <code>CORS_ORIGIN=https://your-frontend.example.com</code> to <code>.env</code> and add it to the schema and <code>.env.example</code> for visibility. Do not use a wildcard with credentials enabled.</div>
+<h3>Joi behaviour verified against this schema</h3>
+<p>Running the real schema with a minimal object shows how defaults and type coercion work:</p>
+<pre><code>// Input
+{ DB_USER: 'postgres', DB_NAME: 'newnest', JWT_SECRET: '0123456789abcdef' }
+
+// Output: defaults are filled in
+{
+  "NODE_ENV": "development",
+  "PORT": 3000,
+  "DB_HOST": "localhost",
+  "DB_PORT": 5432,
+  "DB_PASSWORD": "",
+  "DB_SYNCHRONIZE": true,
+  "DB_SSL": false,
+  "JWT_EXPIRES_IN": "1d"
+}
+
+// Input strings from .env
+{ PORT: '3000', DB_PORT: '55432', DB_SYNCHRONIZE: 'false', DB_SSL: 'true' }
+
+// Output: converted to real types
+{ PORT: 3000, DB_PORT: 55432, DB_SYNCHRONIZE: false, DB_SSL: true }
+
+// Missing DB_NAME and a short JWT_SECRET
+'"DB_NAME" is required | "JWT_SECRET" length must be at least 16 characters long'
+
+// NODE_ENV=staging and PORT=99999
+'"NODE_ENV" must be one of [development, test, production] | "PORT" must be a valid port'</code></pre>
+<p>Joi's default conversion turns numeric strings into numbers and "true"/"false" strings into booleans. The project still has a small <code>toBool</code> helper in <code>DatabaseModule</code> so the code works whether the value arrives as a real boolean or as text.</p>
+<h3>Reading values with ConfigService</h3>
+<pre><code>// Optional value with a fallback
+const port = Number(config.get('PORT') ?? 3000);
+
+// Required value: throws at startup if it is missing
+const secret = config.getOrThrow&lt;string&gt;('JWT_SECRET');</code></pre>
+<p>Use <code>getOrThrow</code> for secrets and connection values that must exist. Use <code>get</code> with an explicit fallback for optional tuning values. Avoid reading <code>process.env</code> directly in feature code; inject <code>ConfigService</code> so tests can supply values and validation stays in one place.</p>
+<h3>Production rules for environment variables</h3>
+<ul>
+  <li>Use a long random <code>JWT_SECRET</code> (32 characters or more). Never reuse a development secret.</li>
+  <li>Set <code>DB_SYNCHRONIZE=false</code> in production. Use migrations, not automatic schema changes.</li>
+  <li>Set <code>DB_SSL=true</code> when the managed database requires SSL.</li>
+  <li>Set a real <code>CORS_ORIGIN</code> instead of the wildcard.</li>
+  <li>Never commit <code>.env</code> or paste secrets into source, tests, logs or screenshots.</li>
+  <li>Remember that validation errors show variable names and rule failures, not secret values. Keep it that way.</li>
+</ul>
+<h2>10. Testing validation and env rules</h2>
+<h3>Test the Joi schema directly</h3>
+<pre><code>// src/config/env.validation.spec.ts
+import { envValidationSchema } from './env.validation.js';
+
+describe('envValidationSchema', () =&gt; {
+  const base = {
+    DB_USER: 'postgres',
+    DB_NAME: 'newnest',
+    JWT_SECRET: '0123456789abcdef',
+  };
+
+  it('fills defaults and converts strings to real types', () =&gt; {
+    const { error, value } = envValidationSchema.validate({
+      ...base,
+      PORT: '3000',
+      DB_SYNCHRONIZE: 'false',
+    });
+
+    expect(error).toBeUndefined();
+    expect(value.PORT).toBe(3000);
+    expect(value.DB_SYNCHRONIZE).toBe(false);
+    expect(value.DB_SSL).toBe(false);
+    expect(value.JWT_EXPIRES_IN).toBe('1d');
+  });
+
+  it('fails when a required variable is missing or too short', () =&gt; {
+    const { error } = envValidationSchema.validate(
+      { DB_USER: 'postgres', JWT_SECRET: 'short' },
+      { abortEarly: false },
+    );
+
+    expect(error).toBeDefined();
+    expect(error?.details.map((detail) =&gt; detail.message)).toEqual(
+      expect.arrayContaining([
+        '"DB_NAME" is required',
+        '"JWT_SECRET" length must be at least 16 characters long',
+      ]),
+    );
+  });
+
+  it('rejects an unknown NODE_ENV and an invalid port', () =&gt; {
+    const { error } = envValidationSchema.validate(
+      { ...base, NODE_ENV: 'staging', PORT: '99999' },
+      { abortEarly: false },
+    );
+
+    expect(error?.details.map((detail) =&gt; detail.message)).toEqual(
+      expect.arrayContaining([
+        '"NODE_ENV" must be one of [development, test, production]',
+        '"PORT" must be a valid port',
+      ]),
+    );
+  });
+});</code></pre>
+<p>This is a fast unit test with no database and no app boot. Use <code>{ abortEarly: false }</code> so Joi reports every problem at once, which is what <code>ConfigModule</code> does.</p>
+
+<h3>Test DTO rules directly</h3>
+<pre><code>// src/auth/dto/register.dto.spec.ts
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { RegisterDto } from './register.dto.js';
+
+describe('RegisterDto', () =&gt; {
+  it('passes a valid body', async () =&gt; {
+    const dto = plainToInstance(RegisterDto, {
+      email: 'ada@example.com',
+      password: 'Password123!',
+      name: 'Ada',
+    });
+    await expect(validate(dto)).resolves.toHaveLength(0);
+  });
+
+  it('fails an invalid email and a short password', async () =&gt; {
+    const dto = plainToInstance(RegisterDto, {
+      email: 'not-an-email',
+      password: 'short',
+      name: '',
+    });
+    const errors = await validate(dto);
+    const messages = errors.flatMap((error) =&gt; Object.values(error.constraints ?? {}));
+    expect(messages.join(' ')).toContain('email');
+    expect(messages.join(' ')).toContain('password');
+  });
+});</code></pre>
+<p>For how the whole HTTP layer behaves, use Supertest and assert the status and JSON body as in section 5. That covers the pipe, the filter and the DTO together.</p>
+
+<h3>Test order of operations in a request</h3>
+<table>
+  <tr><th>Step</th><th>What runs</th><th>A test that proves it</th></tr>
+  <tr><td>1</td><td>Route match and global prefix</td><td><code>GET /api/health</code> returns 200; <code>/health</code> returns 404</td></tr>
+  <tr><td>2</td><td>Guards such as <code>JwtAuthGuard</code></td><td>Protected route with no token returns 401</td></tr>
+  <tr><td>3</td><td>Pipes: <code>ValidationPipe</code>, <code>ParseUUIDPipe</code></td><td>Invalid body returns 400; bad id returns 400</td></tr>
+  <tr><td>4</td><td>Controller and service</td><td>Valid request creates data or returns 404 or 409</td></tr>
+  <tr><td>5</td><td>Exception filter</td><td>Responses always have <code>statusCode</code>, <code>error</code>, <code>message</code>, <code>path</code>, <code>timestamp</code></td></tr>
+</table>
+
+<h2>11. Jobs, workers and heartbeats</h2>
+<p>This starter does not have background jobs, queue workers or a Redis service yet. Every request is handled inline. When work is slow or needs retries, move it into a job. The three building blocks are: a scheduler for recurring work, a queue with a worker for background jobs, and a heartbeat to prove the worker is alive.</p>
+<table>
+  <tr><th>Need</th><th>Tool</th><th>Install</th><th>Good for</th></tr>
+  <tr><td>Run code on a timer inside the app</td><td><code>@nestjs/schedule</code> (<code>@Cron</code>, <code>@Interval</code>)</td><td><code>npm i @nestjs/schedule</code></td><td>Cleanup, reminders, periodic sync on a single instance</td></tr>
+  <tr><td>Queue work and retry failures</td><td><code>@nestjs/bullmq</code> + <code>bullmq</code> + Redis</td><td><code>npm i @nestjs/bullmq bullmq</code></td><td>Emails, reports, image processing, webhooks, long tasks</td></tr>
+  <tr><td>Postgres-only queue without Redis</td><td><code>pg-boss</code></td><td><code>npm i pg-boss</code></td><td>Small projects that want one database only</td></tr>
+  <tr><td>Prove an app or worker is alive</td><td>HTTP health route or heartbeat row in the database</td><td>Built-in for API; table for workers</td><td>Load balancers, Docker, Kubernetes, alerting</td></tr>
+</table>
+<div class="warn"><b>Duplicate jobs with multiple replicas</b>An in-process <code>@Cron</code> job runs once per app instance. With two replicas, it runs twice. For distributed schedules use BullMQ repeatable jobs with a single worker, or use a database lock. Design every job to be idempotent so a retry or duplicate does not corrupt data.</div>
+
+<h3>11.1 Scheduled jobs with @nestjs/schedule</h3>
+<pre><code>// npm i @nestjs/schedule
+
+// app.module.ts
+import { ScheduleModule } from '@nestjs/schedule';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validationSchema: envValidationSchema }),
+    ScheduleModule.forRoot(),
+  ],
+})
+export class AppModule {}</code></pre>
+<pre><code>// src/jobs/cleanup.service.ts
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression, Interval } from '@nestjs/schedule';
+
+@Injectable()
+export class CleanupService {
+  private readonly logger = new Logger(CleanupService.name);
+
+  @Cron(CronExpression.EVERY_DAY_AT_2AM)
+  async removeExpiredSessions(): Promise&lt;void&gt; {
+    this.logger.log('cleanup started');
+    // call a service or repository here
+  }
+
+  @Interval('queue-metrics', 30_000)
+  collectMetrics(): void {
+    // runs every 30 seconds while the app is running
+  }
+}</code></pre>
+<p>Use <code>@Cron</code> with a name when you may pause or trigger it from code. Use <code>@Interval</code> for simple polling. Register the provider in a module so Nest instantiates it. For long jobs, have the cron method only enqueue a queue job, so the timer is not blocked and retries are handled by the queue.</p>
+
+<h3>11.2 Queued jobs and workers with BullMQ</h3>
+<p>BullMQ stores queues in Redis. Add a Redis service to <code>docker-compose.yml</code> and install the packages:</p>
+<pre><code>npm install @nestjs/bullmq bullmq
+
+# docker-compose.yml addition
+  redis:
+    image: redis:7-alpine
+    container_name: newnest-redis
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10</code></pre>
+<p>Add Redis variables to the Joi schema and <code>.env.example</code> before using them:</p>
+<pre><code>REDIS_HOST: Joi.string().default('localhost'),
+REDIS_PORT: Joi.number().port().default(6379),
+REDIS_PASSWORD: Joi.string().allow('').default(''),</code></pre>
+<p>Register the queue in a module:</p>
+<pre><code>// src/queue/queue.module.ts
+import { Module } from '@nestjs/common';
+import { BullModule } from '@nestjs/bullmq';
+import { ConfigService } from '@nestjs/config';
+import { EmailQueue } from './email.queue.js';
+import { EmailProcessor } from './email.processor.js';
+
+@Module({
+  imports: [
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =&gt; ({
+        connection: {
+          host: config.get&lt;string&gt;('REDIS_HOST', 'localhost'),
+          port: Number(config.get('REDIS_PORT') ?? 6379),
+          password: config.get&lt;string&gt;('REDIS_PASSWORD') || undefined,
+        },
+      }),
+    }),
+    BullModule.registerQueue({ name: 'emails' }),
+  ],
+  providers: [EmailQueue, EmailProcessor],
+  exports: [EmailQueue],
+})
+export class QueueModule {}</code></pre>
+<p>The producer only adds a job. It never sends the email in the HTTP request:</p>
+<pre><code>// src/queue/email.queue.ts
+import { InjectQueue } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
+import { Queue } from 'bullmq';
+
+export interface EmailJobData {
+  to: string;
+  template: 'welcome' | 'reset-password';
+}
+
+@Injectable()
+export class EmailQueue {
+  constructor(@InjectQueue('emails') private readonly queue: Queue&lt;EmailJobData&gt;) {}
+
+  async sendWelcome(to: string): Promise&lt;void&gt; {
+    await this.queue.add(
+      'send-email',
+      { to, template: 'welcome' },
+      {
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 2_000 },
+        removeOnComplete: 1_000,
+        removeOnFail: 5_000,
+        jobId: `welcome:${to}`,
+      },
+    );
+  }
+}</code></pre>
+<p><code>jobId</code> makes the job idempotent: adding the same id again while it exists does not create a second job. <code>attempts</code> and exponential <code>backoff</code> handle temporary failures such as an SMTP timeout. <code>removeOnComplete</code> and <code>removeOnFail</code> stop Redis growing forever.</p>
+<p>The worker consumes jobs. A processor class runs inside a worker process, and any thrown error fails the job so BullMQ retries it:</p>
+<pre><code>// src/queue/email.processor.ts
+import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
+import { Job } from 'bullmq';
+import type { EmailJobData } from './email.queue.js';
+
+@Processor('emails', { concurrency: 5 })
+export class EmailProcessor extends WorkerHost {
+  private readonly logger = new Logger(EmailProcessor.name);
+
+  async process(job: Job&lt;EmailJobData&gt;): Promise&lt;void&gt; {
+    this.logger.log(`job ${job.id} (${job.name}) attempt ${job.attemptsMade + 1}`);
+    const { to, template } = job.data;
+    // call your mail service here; throw on failure so BullMQ retries
+    await job.updateProgress({ step: 'sent', to, template });
+  }
+}</code></pre>
+<p>With <code>concurrency: 5</code>, up to five jobs from this queue run at once in that worker. Keep <code>process</code> idempotent: a job can run again after a timeout, a crash or a retry. Check whether the side effect already happened before repeating it.</p>
+
+<h3>11.3 Running the API and workers</h3>
+<p>You can run processors inside the API process for small projects, or split them into a separate worker process. Splitting lets you scale workers without scaling HTTP, restart them independently, and keep a slow job from blocking API requests. Create a worker-only entry file:</p>
+<pre><code>// src/worker.ts
+import { NestFactory } from '@nestjs/core';
+import { WorkerModule } from './worker.module.js';
+
+async function bootstrap(): Promise&lt;void&gt; {
+  const app = await NestFactory.createApplicationContext(WorkerModule);
+  app.enableShutdownHooks();
+}
+
+await bootstrap();</code></pre>
+<pre><code>// src/worker.module.ts
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { envValidationSchema } from './config/env.validation.js';
+import { DatabaseModule } from './database/database.module.js';
+import { QueueModule } from './queue/queue.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validationSchema: envValidationSchema }),
+    DatabaseModule,
+    QueueModule,
+  ],
+})
+export class WorkerModule {}</code></pre>
+<pre><code>// package.json scripts
+"start:worker": "nest start --watch worker",
+"start:worker:prod": "node dist/worker.js"</code></pre>
+<p>Keep the API module from registering consumers if the worker runs separately, or set <code>concurrency</code> and queue names carefully so a job is not processed twice. With <code>enableShutdownHooks()</code>, a SIGTERM from Docker or Kubernetes starts a graceful shutdown instead of killing a running job mid-way. In production, give the container a termination grace period longer than the longest expected job or make jobs resumable.</p>
+
+<h3>11.4 Heartbeats: proving workers are alive</h3>
+<p>The API already has an HTTP heartbeat: <code>GET /api/health</code> runs <code>SELECT 1</code> and returns 503 if Postgres is unreachable. That covers the web process but not a separate worker, because a worker has no HTTP port. Add a worker heartbeat table and update it on an interval:</p>
+<pre><code>// src/workers/worker-heartbeat.entity.ts
+import { Column, Entity, PrimaryColumn } from 'typeorm';
+
+@Entity('worker_heartbeats')
+export class WorkerHeartbeat {
+  @PrimaryColumn({ name: 'worker_id' })
+  workerId: string;
+
+  @Column({ name: 'last_seen_at', type: 'timestamptz' })
+  lastSeenAt: Date;
+}</code></pre>
+<pre><code>// src/workers/worker-heartbeat.service.ts
+import { InjectRepository } from '@nestjs/typeorm';
+import { Injectable } from '@nestjs/common';
+import { Interval } from '@nestjs/schedule';
+import { Repository } from 'typeorm';
+import { WorkerHeartbeat } from './worker-heartbeat.entity.js';
+
+@Injectable()
+export class WorkerHeartbeatService {
+  private readonly workerId = `worker-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+
+  constructor(
+    @InjectRepository(WorkerHeartbeat)
+    private readonly heartbeats: Repository&lt;WorkerHeartbeat&gt;,
+  ) {}
+
+  @Interval('worker-heartbeat', 15_000)
+  async beat(): Promise&lt;void&gt; {
+    await this.heartbeats.upsert(
+      { workerId: this.workerId, lastSeenAt: new Date() },
+      ['workerId'],
+    );
+  }
+}</code></pre>
+<p>Register the entity with <code>TypeOrmModule.forFeature([WorkerHeartbeat])</code> in the worker module, and keep <code>ScheduleModule.forRoot()</code> in that module. Pick a heartbeat interval well below the stale threshold, for example a beat every 15 seconds and considered stale after 60 seconds. On graceful shutdown, delete your row so a stopped worker disappears immediately.</p>
+<pre><code>// Inside the health endpoint or a separate GET /api/health/workers
+const staleAfterSeconds = 60;
+const rows = await dataSource.query(
+  `SELECT COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE last_seen_at &gt; NOW() - ($1 || ' seconds')::interval)::int AS fresh
+   FROM worker_heartbeats`,
+  [staleAfterSeconds],
+);
+// fresh &gt; 0 means at least one worker is alive; total - fresh are stale rows</code></pre>
+<p>Decide what the endpoint should return. For a worker-only health check, return 503 when <code>fresh === 0</code>. For the public API health route, returning worker counts as information while keeping 200 is usually better so a worker outage does not mark the API as down. Clean stale rows periodically or mark them offline in monitoring.</p>
+<h3>Long jobs and job heartbeats</h3>
+<p>BullMQ renews the lock for an active job automatically while the process is healthy. For long jobs, also report progress so you can see whether a job is moving:</p>
+<pre><code>await job.updateProgress({
+  processed: index,
+  total,
+  heartbeatAt: new Date().toISOString(),
+});</code></pre>
+<p>Set <code>lockDuration</code> on the worker if a single job can run longer than the default lock window, and tune <code>stalledInterval</code> and <code>maxStalledCount</code> on the queue worker. If a process dies, a stalled job is requeued, which is another reason every job must be idempotent. Do not put heavy CPU work on the API event loop; move it to a worker.</p>
+<h3>11.5 Testing jobs, workers and heartbeats</h3>
+<p>Keep most job testing in fast unit tests. Test the queue itself only in an integration test with a real Redis instance.</p>
+<pre><code>// Unit test the producer: assert what was added to the queue
+const add = vi.fn().mockResolvedValue({ id: 'job-1' });
+const queue = new EmailQueue({ add } as unknown as Queue&lt;EmailJobData&gt;);
+
+await queue.sendWelcome('ada@example.com');
+
+expect(add).toHaveBeenCalledWith(
+  'send-email',
+  { to: 'ada@example.com', template: 'welcome' },
+  expect.objectContaining({
+    attempts: 5,
+    jobId: 'welcome:ada@example.com',
+  }),
+);</code></pre>
+<pre><code>// Unit test the processor: call process() with a fake job
+const mail = { send: vi.fn().mockResolvedValue(undefined) };
+const processor = new EmailProcessor(mail as unknown as MailService);
+const job = {
+  id: 'job-1',
+  name: 'send-email',
+  data: { to: 'ada@example.com', template: 'welcome' },
+  attemptsMade: 0,
+  updateProgress: vi.fn().mockResolvedValue(undefined),
+} as unknown as Job&lt;EmailJobData&gt;;
+
+await processor.process(job);
+
+expect(mail.send).toHaveBeenCalledWith('ada@example.com', 'welcome');
+
+// Failure path: a thrown error tells BullMQ to retry
+mail.send.mockRejectedValueOnce(new Error('SMTP down'));
+await expect(processor.process(job)).rejects.toThrow('SMTP down');</code></pre>
+<ul>
+  <li>Test the idempotency rule directly: if a job is added with the same <code>jobId</code>, or a processor receives the same job twice, the business side effect must happen once. Assert with a fake repository or mail service.</li>
+  <li>Test the heartbeat service with fake timers: <code>vi.useFakeTimers()</code> and <code>vi.setSystemTime(...)</code>, call <code>beat()</code>, and assert the repository received the expected <code>lastSeenAt</code>. Test staleness logic with timestamps inside and outside the threshold.</li>
+  <li>For a real queue integration test, start Redis, use a unique queue name per run such as <code>emails-test-${Date.now()}</code>, add a job, wait for a completion event or poll with a timeout, then drain and close the queue and worker. Never use fixed <code>sleep</code> values as a test assertion.</li>
+  <li>E2E tests should prove the API returns quickly after enqueuing, and then wait with a bounded retry for the job result. Do not make the HTTP request wait for the whole background job.</li>
+  <li>Gate Redis-dependent tests behind a separate config or script so <code>npm test</code> still runs without Redis, just like the e2e database tests.</li>
+</ul>
+<h3>11.6 Environment variables to add with jobs and workers</h3>
+<table>
+  <tr><th>Variable</th><th>Joi rule to add</th><th>Default</th><th>Used by</th></tr>
+  <tr><td><code>REDIS_HOST</code></td><td><code>Joi.string().default('localhost')</code></td><td>localhost</td><td>BullMQ connection</td></tr>
+  <tr><td><code>REDIS_PORT</code></td><td><code>Joi.number().port().default(6379)</code></td><td>6379</td><td>BullMQ connection</td></tr>
+  <tr><td><code>REDIS_PASSWORD</code></td><td><code>Joi.string().allow('').default('')</code></td><td>empty</td><td>BullMQ connection</td></tr>
+  <tr><td><code>REDIS_URL</code></td><td><code>Joi.string().allow('').default('')</code></td><td>empty</td><td>Alternative to host and port, common in cloud Redis</td></tr>
+  <tr><td><code>WORKER_HEARTBEAT_MS</code></td><td><code>Joi.number().integer().min(1000).default(15000)</code></td><td>15000</td><td>Heartbeat interval</td></tr>
+  <tr><td><code>WORKER_STALE_AFTER_MS</code></td><td><code>Joi.number().integer().min(5000).default(60000)</code></td><td>60000</td><td>Staleness threshold in health checks</td></tr>
+</table>
+<p>None of these variables or packages are in this starter today. Add them to <code>.env.example</code>, <code>envValidationSchema</code> and <code>docker-compose.yml</code> together so a fresh clone still starts with one command. Keep Redis private in production: do not expose port 6379 publicly, use a password or TLS, and set memory limits.</p>
+<div class="plain"><b>Decision guide</b>Start with <code>@nestjs/schedule</code> for a single-instance periodic task. Move to BullMQ when you need retries, concurrency, delayed jobs, scheduled jobs across replicas, or work that must survive a deploy. Add a separate worker process when CPU-heavy or slow jobs would block HTTP. Add worker heartbeats as soon as workers run as their own containers, because the API's <code>/api/health</code> cannot tell you whether a worker is alive.</div>
+
+<h2>12. Gaps and things not documented elsewhere</h2>
+<table>
+  <tr><th>Item</th><th>Current state</th><th>What to do</th></tr>
+  <tr><td>ESM imports</td><td>Project uses <code>"type": "module"</code> and <code>moduleResolution: "nodenext"</code></td><td>Use <code>.js</code> on every relative import in TypeScript source, for example <code>./users.service.js</code>, even though the file is <code>.ts</code></td></tr>
+  <tr><td>Swagger path</td><td><code>SwaggerModule.setup('docs', app, document)</code></td><td>UI is at <code>/docs</code>, JSON at <code>/docs-json</code>, outside the <code>/api</code> prefix</td></tr>
+  <tr><td><code>CORS_ORIGIN</code></td><td>Read in <code>main.ts</code>, missing from <code>.env.example</code> and Joi schema</td><td>Add it to both when you have a real frontend origin</td></tr>
+  <tr><td>Migrations</td><td>Not set up; <code>DB_SYNCHRONIZE=true</code> creates tables</td><td>Set <code>DB_SYNCHRONIZE=false</code> in production and add TypeORM migrations before deploying</td></tr>
+  <tr><td><code>@nestjs/observe</code></td><td>Installed by the scaffold, not wired anywhere</td><td>Remove it from <code>package.json</code> if you do not plan to use it</td></tr>
+  <tr><td>Scaffold agent files</td><td><code>.agents/</code>, <code>.claude/</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code></td><td>Keep for coding-agent guidance or delete if you do not want them</td></tr>
+  <tr><td>Health endpoint</td><td><code>GET /api/health</code> runs <code>SELECT 1</code></td><td>Use it for Docker, load balancers and smoke checks; it returns 503 when the database is unreachable</td></tr>
+  <tr><td>Password hash exposure</td><td><code>passwordHash</code> is <code>select: false</code> and removed by <code>toPublic</code></td><td>Never return the entity directly from a new module; map to a response DTO</td></tr>
+  <tr><td>Auth token storage</td><td>JWT returned in JSON body, <code>JWT_EXPIRES_IN=1d</code></td><td>No refresh token, logout blocklist or cookie flow yet. Add those only when the client needs them</td></tr>
+  <tr><td>Rate limiting and headers</td><td>Not installed</td><td>Add <code>@nestjs/throttler</code> and <code>helmet</code> before exposing the API publicly</td></tr>
+  <tr><td>Roles and permissions</td><td><code>User.role</code> exists and defaults to <code>user</code></td><td>There is no roles guard yet; every user route only checks that a valid token exists</td></tr>
+  <tr><td>Malformed JSON bodies</td><td>Handled by Express body parser before DTO validation</td><td>Assert the response with Supertest or <code>scripts/verify-api.mjs</code> when you change the filter</td></tr>
+  <tr><td>Test database isolation</td><td>e2e uses development <code>.env</code> unless overridden</td><td>Use <code>newnest_test</code> via <code>DB_NAME</code> as in section 6</td></tr>
+  <tr><td>Watch mode</td><td><code>test:watch</code> only runs unit tests</td><td>Use <code>vitest --config ./vitest.config.e2e.ts</code> if you want e2e in watch mode</td></tr>
+  <tr><td>Lint and format</td><td><code>npm run lint</code> uses oxlint; <code>npm run format</code> uses Prettier</td><td>Run both before committing; tests are not part of the build output</td></tr>
+  <tr><td>Background jobs</td><td>Nothing installed; no <code>@nestjs/schedule</code>, BullMQ or Redis</td><td>Add <code>@nestjs/schedule</code> for timers or BullMQ for queued work; see section 11</td></tr>
+  <tr><td>Worker heartbeats</td><td>Only the API health route exists</td><td>Add a <code>worker_heartbeats</code> table and stale check when workers run separately</td></tr>
+  <tr><td>Redis</td><td>Not in <code>docker-compose.yml</code></td><td>Add a Redis service before installing BullMQ; keep it private in production</td></tr>
+</table>
+<div class="plain"><b>What tests should not do</b>Do not test framework internals or database driver behaviour. Do not call the real API server in unit tests. Do not share mutable rows between tests. Do not make assertions depend on a specific timestamp value. Do not rely on order of test files.</div>
+<h2>13. Command cheat sheet</h2>
+<table>
+  <tr><th>Task</th><th>Command</th></tr>
+  <tr><td>Generate a resource with spec files</td><td><code>npx nest g resource posts</code></td></tr>
+  <tr><td>Generate without a spec file</td><td><code>npx nest g service posts --no-spec</code></td></tr>
+  <tr><td>Preview generator output</td><td><code>npx nest g resource posts --dry-run --no-interactive</code></td></tr>
+  <tr><td>Run unit tests</td><td><code>npm test</code></td></tr>
+  <tr><td>Watch unit tests</td><td><code>npm run test:watch</code></td></tr>
+  <tr><td>Coverage report</td><td><code>npm run test:cov</code></td></tr>
+  <tr><td>Debug tests</td><td><code>npm run test:debug</code></td></tr>
+  <tr><td>Run e2e tests</td><td><code>npm run test:e2e</code></td></tr>
+  <tr><td>Create the test database</td><td><code>docker exec newnest-postgres createdb -U postgres newnest_test</code></td></tr>
+  <tr><td>Run e2e on the test database (PowerShell)</td><td><code>$env:DB_NAME='newnest_test'; npm run test:e2e; Remove-Item Env:DB_NAME</code></td></tr>
+  <tr><td>Run e2e on the test database (cmd)</td><td><code>set DB_NAME=newnest_test &amp;&amp; npm run test:e2e</code></td></tr>
+  <tr><td>Run e2e on the test database (bash)</td><td><code>DB_NAME=newnest_test npm run test:e2e</code></td></tr>
+  <tr><td>Lint</td><td><code>npm run lint</code></td></tr>
+  <tr><td>Format</td><td><code>npm run format</code></td></tr>
+  <tr><td>Build</td><td><code>npm run build</code></td></tr>
+  <tr><td>Live smoke test</td><td><code>node scripts/verify-api.mjs</code></td></tr>
+  <tr><td>Start Postgres</td><td><code>docker compose up -d</code></td></tr>
+  <tr><td>Install scheduled jobs</td><td><code>npm i @nestjs/schedule</code></td></tr>
+  <tr><td>Install BullMQ queue and worker</td><td><code>npm i @nestjs/bullmq bullmq</code></td></tr>
+  <tr><td>Start Redis after adding it to compose</td><td><code>docker compose up -d redis</code></td></tr>
+  <tr><td>Start a separate worker after adding the script</td><td><code>npm run start:worker</code></td></tr>
+</table>
+
+<h2>14. Interview questions and short answers</h2>
+<div class="qa">
+  <div class="q">Q: What is the difference between a unit test and an e2e test in NestJS?</div>
+  <div class="a">A unit test exercises one class with its dependencies mocked, for example <code>UsersService</code> with a fake <code>Repository</code>. It is fast and has no database. An e2e test boots the full <code>AppModule</code>, sends real HTTP requests with Supertest and uses the real database. Unit tests cover branches and edge cases; e2e tests prove routing, pipes, guards, filters and database wiring work together.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: How do you mock a TypeORM repository in a NestJS unit test?</div>
+  <div class="a">Create an object whose methods are <code>vi.fn()</code> or <code>jest.fn()</code> stubs for the calls the service makes, such as <code>findOne</code>, <code>create</code>, <code>save</code> and <code>delete</code>. Pass it into the service constructor cast as <code>Repository&lt;Entity&gt;</code>, or provide it through <code>getRepositoryToken(Entity)</code> in a <code>TestingModule</code>.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: Why does the project have separate Vitest configs for unit and e2e tests?</div>
+  <div class="a">The unit config includes <code>*.spec.ts</code> and runs without external services. The e2e config includes <code>*.e2e-spec.ts</code> so expensive database tests only run with <code>npm run test:e2e</code>. The file naming keeps the two suites separate automatically.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: What does the global ValidationPipe do and why are all three options used?</div>
+  <div class="a"><code>whitelist</code> removes properties that have no DTO decorator. <code>forbidNonWhitelisted</code> rejects those properties with a 400 instead of silently dropping them. <code>transform</code> converts the plain JSON body into a DTO instance and applies <code>@Type()</code> conversions for query parameters. Together they stop mass assignment and invalid data before the controller runs.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: Where should validation live, in the DTO or in the service?</div>
+  <div class="a">Shape and format rules go in the DTO with class-validator, because the pipe runs them automatically before the handler. Rules that need the database or other state, such as checking whether an email already exists, go in the service, which returns 409 <code>ConflictException</code>. Services should still guard their own assumptions.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: Why is <code>PartialType</code> used for <code>UpdateUserDto</code>?</div>
+  <div class="a">PATCH usually sends only a subset of fields. <code>PartialType(CreateUserDto)</code> copies every validator and makes each field optional, so one source of truth defines the rules and the update DTO cannot drift out of sync.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: How do you test a protected route in a unit test and in an e2e test?</div>
+  <div class="a">In a controller unit test, call <code>overrideGuard(JwtAuthGuard).useValue({ canActivate: () =&gt; true })</code> on the <code>TestingModule</code> so auth is not the subject. In an e2e test, do not mock the guard: call the route without a token and expect 401, then log in and send <code>Authorization: Bearer &lt;token&gt;</code> and expect 200.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: How do environment variables get validated at startup?</div>
+  <div class="a"><code>ConfigModule.forRoot</code> receives the Joi schema and runs it before Nest finishes booting. Missing or invalid values cause the process to exit with a message naming the variable. Validated values are then available through <code>ConfigService</code>, with <code>getOrThrow</code> for required secrets.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: What happens to the string <code>false</code> in <code>DB_SYNCHRONIZE=false</code>?</div>
+  <div class="a">Joi's default conversion turns the text into the boolean <code>false</code>, and numeric text such as <code>DB_PORT=55432</code> into the number <code>55432</code>. Without conversion or a helper, the string <code>"false"</code> would be truthy in JavaScript, which is why the database module also has a <code>toBool</code> function.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: Why use a separate test database for e2e tests?</div>
+  <div class="a">E2e tests create and delete rows, and with <code>DB_SYNCHRONIZE=true</code> they can change the schema. Pointing <code>DB_NAME</code> at <code>newnest_test</code> protects development data and lets you drop or recreate the test database whenever needed.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: What should never be committed from the environment setup?</div>
+  <div class="a">The real <code>.env</code> file, any database password, JWT secret or token, and local secrets for cloud services. Commit <code>.env.example</code> with placeholders and keep <code>.env</code> in <code>.gitignore</code>. If a secret is ever committed, rotate it because removing the file does not remove git history.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: How would you test the Joi schema itself?</div>
+  <div class="a">Import <code>envValidationSchema</code> in a spec file and call <code>validate()</code> with different plain objects. Assert the returned defaults, type conversions, and the error messages for missing or invalid values. It is a pure unit test and runs in milliseconds.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: When do you use <code>@nestjs/schedule</code> and when do you use a queue?</div>
+  <div class="a">Use <code>@nestjs/schedule</code> for a simple recurring task inside one app instance, such as a nightly cleanup. Use BullMQ when you need retries, concurrency, delayed or repeated jobs across multiple replicas, or work that must survive a deploy. A cron can also enqueue a queue job so the timer only schedules the work.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: Why run workers separately and how do you know they are alive?</div>
+  <div class="a">A separate worker process scales independently from HTTP and stops slow jobs from blocking requests. Because it has no HTTP port, the API health route cannot see it. The worker writes a heartbeat row with its id and timestamp every 15 seconds, and a health check counts rows newer than a stale threshold such as 60 seconds.</div>
+</div>
+<div class="qa">
+  <div class="q">Q: How do you make a background job safe to retry?</div>
+  <div class="a">Make it idempotent and use a stable BullMQ <code>jobId</code> derived from the business key, such as <code>welcome:user@example.com</code>. Configure <code>attempts</code> with exponential backoff, check whether the side effect already happened, and throw errors so BullMQ retries. Stalled jobs are requeued after a worker crash, so retries must be expected.</div>
+</div>
+
+<h2>15. Checklist</h2>
+<ul class="checklist">
+  <li>[ ] Run <code>npm test</code>, <code>npm run test:cov</code> and <code>npm run test:e2e</code> once with Postgres healthy.</li>
+  <li>[ ] Create <code>newnest_test</code> and run e2e with <code>DB_NAME</code> pointing at it.</li>
+  <li>[ ] Name unit tests <code>*.spec.ts</code> next to the code and e2e tests <code>*.e2e-spec.ts</code> under <code>test/</code>.</li>
+  <li>[ ] Write unit tests for every service branch that throws <code>NotFoundException</code>, <code>ConflictException</code> or <code>UnauthorizedException</code>.</li>
+  <li>[ ] Write at least one e2e test for a valid request, an invalid DTO (400), an unauthenticated request (401) and a missing record (404).</li>
+  <li>[ ] Assert that responses never include <code>passwordHash</code>.</li>
+  <li>[ ] Add tests for new DTO rules, including extra properties and invalid query types.</li>
+  <li>[ ] Test the Joi schema for defaults, coercion and required values when you add a new env variable.</li>
+  <li>[ ] Keep <code>.env</code> out of git and update <code>.env.example</code> whenever a variable is added.</li>
+  <li>[ ] Add <code>CORS_ORIGIN</code> to <code>.env.example</code> and the Joi schema before deploying a frontend.</li>
+  <li>[ ] Set <code>DB_SYNCHRONIZE=false</code>, a strong <code>JWT_SECRET</code> and real <code>DB_SSL</code> settings in production.</li>
+  <li>[ ] Run <code>npm run lint</code>, <code>npm run format</code> and <code>npm run build</code> before pushing.</li>
+  <li>[ ] Decide whether a recurring task belongs in <code>@nestjs/schedule</code> or a BullMQ queue, and make every job idempotent.</li>
+  <li>[ ] If using BullMQ, add Redis to <code>docker-compose.yml</code> and add the Redis variables to Joi and <code>.env.example</code>.</li>
+  <li>[ ] If running separate workers, add a heartbeat table, a heartbeat interval, and a stale-worker health check.</li>
+  <li>[ ] Test job producers and processors with mocks, retries, and duplicate delivery; test heartbeat staleness with fake timers.</li>
+</ul>
+
+<div class="good"><b>The one-paragraph summary</b>Test business rules with fast Vitest unit tests that mock repositories and guards, and test critical routes with Supertest e2e tests that boot <code>AppModule</code> against a separate Postgres test database. Validation belongs on DTOs enforced by the global <code>ValidationPipe</code> with <code>whitelist</code>, <code>forbidNonWhitelisted</code> and <code>transform</code>; <code>ParseUUIDPipe</code> and query DTOs cover params and query strings; database-dependent rules stay in services. Environment variables are loaded by <code>ConfigModule</code>, checked at startup by Joi, and read through <code>ConfigService</code>, with <code>.env</code> kept secret and <code>.env.example</code> committed. The remaining limits of this starter are migrations, rate limiting, helmet, role guards and refresh tokens.</div>
+
+<div class="footer-note">
+  Companion guides: <code>docs/NestJS-Project-Setup-Guide.pdf</code> (setup from an empty folder), <code>docs/NestJS-Module-Guide.pdf</code> (build a feature module end to end) and <code>docs/NestJS-Swagger-Guide.pdf</code> (request and response documentation).
+  This project's config files referenced here: <code>vitest.config.ts</code>, <code>vitest.config.e2e.ts</code>, <code>src/config/env.validation.ts</code>, <code>src/main.ts</code> and <code>.env.example</code>.
+</div>
+</body>
+</html>
+
+

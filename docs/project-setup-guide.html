@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Starting a New NestJS Project: A Plain-English Guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Arial, "Segoe UI", sans-serif;
+    color: #000;
+    background: #fff;
+    line-height: 1.5;
+    font-size: 10.5pt;
+    margin: 0;
+  }
+  h1 { font-size: 22pt; margin: 0 0 8px; line-height: 1.2; }
+  h2 {
+    font-size: 14pt; margin: 24px 0 8px;
+    padding-bottom: 4px; border-bottom: 1px solid #000;
+    page-break-after: avoid;
+  }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; page-break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 12px 0 4px; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 10px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 9.2pt;
+  }
+  pre {
+    border: 1px solid #000;
+    padding: 9px 11px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.5pt;
+    line-height: 1.42;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    margin: 8px 0 12px;
+    page-break-inside: avoid;
+    background: #fff;
+    color: #000;
+  }
+  pre code { background: transparent; padding: 0; font-size: inherit; }
+  .cover {
+    border: 2px solid #000;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+  }
+  .cover p { margin: 6px 0 0; }
+  .cover .tag {
+    font-size: 8.5pt;
+    letter-spacing: 1px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .plain, .warn, .good {
+    border: 1px solid #000;
+    padding: 8px 11px;
+    margin: 10px 0;
+  }
+  .plain b, .warn b, .good b { display: block; margin-bottom: 2px; }
+  table {
+    width: 100%; border-collapse: collapse;
+    margin: 10px 0 14px; font-size: 9.3pt;
+    page-break-inside: avoid;
+  }
+  th {
+    text-align: left; padding: 6px 8px;
+    border: 1px solid #000; font-weight: 700;
+  }
+  td { padding: 6px 8px; border: 1px solid #000; vertical-align: top; }
+  .toc { border: 1px solid #000; padding: 10px 18px; margin: 12px 0 8px; }
+  .toc ol { margin: 4px 0; }
+  .qa { margin: 9px 0; page-break-inside: avoid; }
+  .qa .q { font-weight: 700; }
+  .qa .a { margin: 2px 0 0; }
+  .folder {
+    border: 1px solid #000;
+    padding: 10px 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.8pt; line-height: 1.5;
+    margin: 8px 0 12px;
+    white-space: pre-wrap;
+    page-break-inside: avoid;
+  }
+  .footer-note {
+    margin-top: 22px; font-size: 8.8pt;
+    border-top: 1px solid #000; padding-top: 6px;
+  }
+  .checklist li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="tag">INTERVIEW PREP + REFERENCE</div>
+  <h1>Starting a New NestJS Project</h1>
+  <p>What to install, what to create, and how to verify it works. A plain-English walkthrough from an empty folder to a running REST API with PostgreSQL, validation, JWT auth and Swagger.</p>
+</div>
+
+<div class="toc">
+  <b>What is inside</b>
+  <ol>
+    <li>Before you start: tools and versions</li>
+    <li>Create the project</li>
+    <li>What to install and why</li>
+    <li>What to create: the folder structure</li>
+    <li>Step-by-step files to create</li>
+    <li>Run and verify the new project</li>
+    <li>Command cheat sheet</li>
+    <li>Setup mistakes to avoid</li>
+    <li>Interview questions about project setup</li>
+    <li>Checklist</li>
+  </ol>
+</div>
+
+<h2>1. Before you start: tools and versions</h2>
+<p>You need three things installed before creating a NestJS project:</p>
+<table>
+  <tr><th>Tool</th><th>Why</th><th>Check it</th></tr>
+  <tr><td><b>Node.js 20 or newer</b> (22 LTS recommended)</td><td>Runs NestJS and the build tools</td><td><code>node -v</code></td></tr>
+  <tr><td><b>npm</b> (comes with Node)</td><td>Installs packages and runs scripts</td><td><code>npm -v</code></td></tr>
+  <tr><td><b>Nest CLI</b></td><td>Creates the project and generates modules, controllers and services</td><td><code>nest --version</code></td></tr>
+  <tr><td><b>PostgreSQL</b> (local install or Docker)</td><td>The database</td><td><code>docker --version</code> or <code>psql --version</code></td></tr>
+  <tr><td><b>Git</b> (optional but expected)</td><td>Version control</td><td><code>git --version</code></td></tr>
+</table>
+<p>Install the Nest CLI globally if you do not have it:</p>
+<pre><code>npm install -g @nestjs/cli</code></pre>
+<p>If you do not want a global install, replace <code>nest</code> with <code>npx @nestjs/cli</code> in every command below.</p>
+<div class="plain"><b>In plain English</b>Node runs the code. npm downloads libraries. The Nest CLI writes starter files so you do not have to create them by hand. Postgres stores your data. You only install these once per machine.</div>
+
+<h2>2. Create the project</h2>
+<pre><code>nest new my-app --package-manager npm --strict</code></pre>
+<p>Replace <code>my-app</code> with your project name. Useful optional flags:</p>
+<table>
+  <tr><th>Flag</th><th>What it does</th></tr>
+  <tr><td><code>--package-manager npm</code></td><td>Skips the package manager question and uses npm</td></tr>
+  <tr><td><code>--strict</code></td><td>Turns on strict TypeScript checks</td></tr>
+  <tr><td><code>--skip-git</code></td><td>Does not create a git repository</td></tr>
+  <tr><td><code>--no-observe</code></td><td>Skips the optional Nest Observe telemetry module</td></tr>
+  <tr><td><code>--skip-skills</code></td><td>Skips the AI coding-agent skill folders if offered</td></tr>
+</table>
+<p>Then move into the folder and start it once to confirm the scaffold works:</p>
+<pre><code>cd my-app
+npm run start:dev</code></pre>
+<p>Open <code>http://localhost:3000</code>. You should see "Hello World!". Stop the server with <code>Ctrl+C</code>.</p>
+
+<h3>What the generator gives you</h3>
+<div class="folder">my-app/
+  src/
+    main.ts              starts the app on PORT (default 3000)
+    app.module.ts        the root module
+    app.controller.ts    sample route
+    app.service.ts       sample service
+  test/                  sample e2e test
+  package.json           scripts and dependencies
+  tsconfig.json          TypeScript settings (strict)
+  nest-cli.json          Nest CLI settings
+  .env support is NOT included yet, you add it yourself</div>
+<p>Nest 12 scaffolds an <b>ESM</b> project by default (<code>"type": "module"</code>, <code>module: nodenext</code>). That means relative imports in your code must end in <code>.js</code>, for example <code>import { AppModule } from './app.module.js'</code>, even though the file is <code>app.module.ts</code>.</p>
+<div class="warn"><b>Remove what you do not need</b>The current scaffold also adds <code>@nestjs/observe</code> wiring in <code>app.module.ts</code>, plus <code>.agents/</code>, <code>.claude/</code>, <code>AGENTS.md</code> and <code>CLAUDE.md</code>. You can delete those folders and files and remove the <code>ObserveModule</code> import from <code>app.module.ts</code> and <code>main.ts</code> if you do not use them. The starter <code>app.controller.ts</code> and <code>app.service.ts</code> can also be deleted once your own modules exist.</div>
+
+<h2>3. What to install and why</h2>
+<p>Run this one install command from the project folder:</p>
+<pre><code>npm install @nestjs/typeorm typeorm pg @nestjs/config joi \
+  class-validator class-transformer @nestjs/swagger \
+  @nestjs/jwt bcryptjs
+
+npm install -D @types/bcryptjs</code></pre>
+<p>On Windows PowerShell, put the whole command on one line or use backticks instead of backslashes for line breaks.</p>
+<table>
+  <tr><th>Package</th><th>What it is for</th></tr>
+  <tr><td><code>@nestjs/typeorm</code> + <code>typeorm</code></td><td>Connect Nest to a database and define entities and repositories</td></tr>
+  <tr><td><code>pg</code></td><td>The PostgreSQL driver TypeORM uses</td></tr>
+  <tr><td><code>@nestjs/config</code></td><td>Reads <code>.env</code> and gives you <code>ConfigService</code></td></tr>
+  <tr><td><code>joi</code></td><td>Validates environment variables at startup so a missing secret fails fast</td></tr>
+  <tr><td><code>class-validator</code></td><td>Validation decorators for DTOs (<code>@IsEmail</code>, <code>@IsString</code>, ...)</td></tr>
+  <tr><td><code>class-transformer</code></td><td>Turns plain request objects into DTO class instances and converts types with <code>@Type()</code></td></tr>
+  <tr><td><code>@nestjs/swagger</code></td><td>Generates the OpenAPI document and serves the Swagger UI at <code>/docs</code></td></tr>
+  <tr><td><code>@nestjs/jwt</code></td><td>Signs and verifies JWT access tokens</td></tr>
+  <tr><td><code>bcryptjs</code></td><td>Hashes passwords before storing them</td></tr>
+</table>
+<div class="plain"><b>Do not install everything at once</b>The list above is enough for a typical REST starter. Add more only when a feature needs it: for example <code>@nestjs/throttler</code> for rate limiting, <code>@nestjs/schedule</code> for cron jobs, <code>@nestjs/bullmq</code> for background queues, or <code>helmet</code> for security headers. Unused packages add weight and confusion.</div>
+<div class="warn"><b>Secrets never go in git</b>Create <code>.gitignore</code> and make sure it contains <code>.env</code>, <code>node_modules/</code>, <code>dist/</code> and <code>coverage/</code> before your first commit. Commit <code>.env.example</code> with placeholder values instead. If a real secret is ever committed, rotate it. Deleting the file does not remove it from git history.</div>
+
+<h2>4. What to create: the folder structure</h2>
+<p>A clean starter looks like this. Create folders as you reach each step below, not all at once.</p>
+<div class="folder">my-app/
+  .env                      your local values (never committed)
+  .env.example              template with placeholders (committed)
+  .gitignore
+  docker-compose.yml        Postgres container for local development
+  src/
+    main.ts                 global settings: prefix, validation, filter, Swagger
+    app.module.ts           root module importing every feature
+    config/
+      env.validation.ts     Joi rules for environment variables
+    database/
+      database.module.ts    TypeORM Postgres connection
+    common/
+      filters/
+        all-exceptions.filter.ts   consistent JSON error shape
+    health/
+      health.controller.ts  GET /api/health with database check
+      health.module.ts
+    users/
+      entities/user.entity.ts
+      dto/create-user.dto.ts, update-user.dto.ts
+      users.module.ts, users.controller.ts, users.service.ts
+    auth/
+      dto/register.dto.ts, login.dto.ts
+      guards/jwt-auth.guard.ts
+      interfaces/jwt-payload.interface.ts
+      auth.module.ts, auth.controller.ts, auth.service.ts
+  test/
+    app.e2e-spec.ts</div>
+
+<h2>5. Step-by-step files to create</h2>
+
+<h3>Step 1: environment files and .gitignore</h3>
+<pre><code># .env
+NODE_ENV=development
+PORT=3000
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=my_app
+DB_SYNCHRONIZE=true
+DB_SSL=false
+
+JWT_SECRET=dev-only-secret-change-me-0123456789abcdef
+JWT_EXPIRES_IN=1d</code></pre>
+<p>Make <code>.env.example</code> with the same keys and placeholder values. Then create <code>src/config/env.validation.ts</code>:</p>
+<pre><code>import Joi from 'joi';
+
+export const envValidationSchema = Joi.object({
+  NODE_ENV: Joi.string()
+    .valid('development', 'test', 'production')
+    .default('development'),
+  PORT: Joi.number().port().default(3000),
+
+  DB_HOST: Joi.string().default('localhost'),
+  DB_PORT: Joi.number().port().default(5432),
+  DB_USER: Joi.string().required(),
+  DB_PASSWORD: Joi.string().allow('').default(''),
+  DB_NAME: Joi.string().required(),
+  DB_SYNCHRONIZE: Joi.boolean().default(true),
+  DB_SSL: Joi.boolean().default(false),
+
+  JWT_SECRET: Joi.string().min(16).required(),
+  JWT_EXPIRES_IN: Joi.string().default('1d'),
+}).unknown(true);</code></pre>
+<div class="plain"><b>Why this file matters</b>If <code>DB_NAME</code> or <code>JWT_SECRET</code> is missing or too short, the app refuses to start and tells you exactly which variable is wrong. That is much better than crashing later on the first request.</div>
+
+<h3>Step 2: Postgres with Docker</h3>
+<pre><code># docker-compose.yml
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: my-app-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: my_app
+    ports:
+      - '5432:5432'
+    volumes:
+      - my_app_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d my_app']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  my_app_pgdata:</code></pre>
+<pre><code>docker compose up -d
+docker compose ps</code></pre>
+<p>The container should show <code>healthy</code>. If port 5432 is already used by another Postgres on your machine, change the host side to something free such as <code>'55432:5432'</code> and set <code>DB_PORT=55432</code> in <code>.env</code> to match.</p>
+
+<h3>Step 3: the database module</h3>
+<pre><code>// src/database/database.module.ts
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { TypeOrmModule } from '@nestjs/typeorm';
+
+const toBool = (value: unknown, fallback: boolean): boolean =&gt;
+  value === undefined ? fallback : value === true || value === 'true';
+
+@Module({
+  imports: [
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =&gt; ({
+        type: 'postgres' as const,
+        host: config.get&lt;string&gt;('DB_HOST', 'localhost'),
+        port: Number(config.get('DB_PORT') ?? 5432),
+        username: config.get&lt;string&gt;('DB_USER'),
+        password: config.get&lt;string&gt;('DB_PASSWORD'),
+        database: config.get&lt;string&gt;('DB_NAME'),
+        autoLoadEntities: true,
+        synchronize: toBool(config.get('DB_SYNCHRONIZE'), true),
+        ssl: toBool(config.get('DB_SSL'), false)
+          ? { rejectUnauthorized: false }
+          : false,
+      }),
+    }),
+  ],
+})
+export class DatabaseModule {}</code></pre>
+<p>Points worth remembering for an interview: <code>forRootAsync</code> waits for <code>ConfigService</code>, <code>autoLoadEntities</code> picks up entities registered through <code>forFeature</code>, and <code>synchronize</code> is a development convenience only. In production set <code>DB_SYNCHRONIZE=false</code> and use migrations.</p>
+
+<h3>Step 4: the global error filter</h3>
+<pre><code>// src/common/filters/all-exceptions.filter.ts
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+
+@Catch()
+export class AllExceptionsFilter implements ExceptionFilter {
+  private readonly logger = new Logger(AllExceptionsFilter.name);
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const ctx = host.switchToHttp();
+    const response = ctx.getResponse&lt;Response&gt;();
+    const request = ctx.getRequest&lt;Request&gt;();
+
+    let status = HttpStatus.INTERNAL_SERVER_ERROR;
+    let message: string | string[] = 'Internal server error';
+    let error = 'InternalServerError';
+
+    if (exception instanceof HttpException) {
+      status = exception.getStatus();
+      const body = exception.getResponse();
+      if (typeof body === 'string') {
+        message = body;
+        error = exception.name;
+      } else {
+        const payload = body as { message?: string | string[]; error?: string };
+        message = payload.message ?? exception.message;
+        error = payload.error ?? exception.name;
+      }
+    } else {
+      this.logger.error(
+        exception instanceof Error ? exception.message : String(exception),
+        exception instanceof Error ? exception.stack : undefined,
+      );
+    }
+
+    response.status(status).json({
+      statusCode: status,
+      error,
+      message,
+      path: request.url,
+      timestamp: new Date().toISOString(),
+    });
+  }
+}</code></pre>
+
+<h3>Step 5: main.ts, the global setup</h3>
+<pre><code>// src/main.ts
+import { Logger, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { AppModule } from './app.module.js';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+
+async function bootstrap(): Promise&lt;void&gt; {
+  const app = await NestFactory.create(AppModule);
+  const config = app.get(ConfigService);
+  const logger = new Logger('Bootstrap');
+
+  app.setGlobalPrefix('api');
+  app.enableCors({ origin: config.get&lt;string&gt;('CORS_ORIGIN', '*') });
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+  app.useGlobalFilters(new AllExceptionsFilter());
+  app.enableShutdownHooks();
+
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle('my-app API')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('docs', app, document);
+
+  const port = Number(config.get('PORT') ?? 3000);
+  await app.listen(port);
+  logger.log(`API running at http://localhost:${port}/api`);
+  logger.log(`Swagger docs at http://localhost:${port}/docs`);
+}
+
+await bootstrap();</code></pre>
+<p>Each line has a job: prefix makes every route start with <code>/api</code>. CORS lets a frontend on another port call the API. The validation pipe rejects bad bodies and strips unknown fields. The filter makes every error look the same. Shutdown hooks close database connections cleanly. Swagger serves the docs at <code>/docs</code>.</p>
+
+<h3>Step 6: the root module</h3>
+<pre><code>// src/app.module.ts
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AuthModule } from './auth/auth.module.js';
+import { envValidationSchema } from './config/env.validation.js';
+import { DatabaseModule } from './database/database.module.js';
+import { HealthModule } from './health/health.module.js';
+import { UsersModule } from './users/users.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validationSchema: envValidationSchema,
+    }),
+    DatabaseModule,
+    HealthModule,
+    UsersModule,
+    AuthModule,
+  ],
+})
+export class AppModule {}</code></pre>
+
+<h3>Step 7: the health module</h3>
+<pre><code>// src/health/health.controller.ts
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+
+@ApiTags('health')
+@Controller('health')
+export class HealthController {
+  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+
+  @Get()
+  async check(): Promise&lt;{ status: string; database: string }&gt; {
+    try {
+      await this.dataSource.query('SELECT 1');
+    } catch {
+      throw new ServiceUnavailableException('Database is not reachable');
+    }
+    return { status: 'ok', database: 'up' };
+  }
+}</code></pre>
+<pre><code>// src/health/health.module.ts
+import { Module } from '@nestjs/common';
+import { HealthController } from './health.controller.js';
+
+@Module({ controllers: [HealthController] })
+export class HealthModule {}</code></pre>
+<p>This gives you <code>GET /api/health</code>. Use it after every deploy and as the first check when something feels broken. A 200 means the app and database are both reachable. A 503 means the database is down.</p>
+
+<h3>Step 8: the users module</h3>
+<pre><code>// src/users/entities/user.entity.ts
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+
+@Entity('users')
+export class User {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ unique: true })
+  email: string;
+
+  @Column({ name: 'password_hash', select: false })
+  passwordHash: string;
+
+  @Column()
+  name: string;
+
+  @Column({ type: 'varchar', length: 20, default: 'user' })
+  role: string;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt: Date;
+}</code></pre>
+<pre><code>// src/users/users.module.ts
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { User } from './entities/user.entity.js';
+import { UsersController } from './users.controller.js';
+import { UsersService } from './users.service.js';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([User])],
+  controllers: [UsersController],
+  providers: [UsersService],
+  exports: [UsersService],
+})
+export class UsersModule {}</code></pre>
+<p>The <code>users</code> DTOs, service and controller are a standard CRUD module. Create them the same way as the posts recipe in the module guide: request DTOs with validation plus <code>@ApiProperty</code>, a response DTO without <code>passwordHash</code>, service methods using <code>@InjectRepository(User)</code>, and a controller protected with <code>@UseGuards(JwtAuthGuard)</code>. The one extra piece is a method for the auth module:</p>
+<pre><code>// inside UsersService
+async findByEmailWithPassword(email: string): Promise&lt;User | null&gt; {
+  return this.users
+    .createQueryBuilder('user')
+    .addSelect('user.passwordHash')
+    .where('user.email = :email', { email: email.trim().toLowerCase() })
+    .getOne();
+}</code></pre>
+<p><code>select: false</code> keeps the password hash out of every normal query. Only this login query explicitly adds it back.</p>
+
+<h3>Step 9: the auth module</h3>
+<pre><code>// src/auth/auth.module.ts
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
+import { UsersModule } from '../users/users.module.js';
+import { AuthController } from './auth.controller.js';
+import { AuthService } from './auth.service.js';
+import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
+
+@Module({
+  imports: [
+    UsersModule,
+    JwtModule.registerAsync({
+      global: true,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =&gt; ({
+        secret: config.getOrThrow&lt;string&gt;('JWT_SECRET'),
+        signOptions: {
+          expiresIn: config.get&lt;string&gt;('JWT_EXPIRES_IN', '1d') as never,
+        },
+      }),
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [AuthService, JwtAuthGuard],
+})
+export class AuthModule {}</code></pre>
+<pre><code>// src/auth/guards/jwt-auth.guard.ts
+import {
+  CanActivate,
+  ExecutionContext,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import type { Request } from 'express';
+import type { JwtPayload } from '../interfaces/jwt-payload.interface.js';
+
+export type AuthenticatedRequest = Request &amp; { user: JwtPayload };
+
+@Injectable()
+export class JwtAuthGuard implements CanActivate {
+  constructor(private readonly jwtService: JwtService) {}
+
+  async canActivate(context: ExecutionContext): Promise&lt;boolean&gt; {
+    const request = context.switchToHttp().getRequest&lt;AuthenticatedRequest&gt;();
+    const [type, token] = (request.headers.authorization ?? '').split(' ');
+
+    if (type !== 'Bearer' || !token) {
+      throw new UnauthorizedException('Missing bearer token');
+    }
+
+    try {
+      request.user = await this.jwtService.verifyAsync&lt;JwtPayload&gt;(token);
+    } catch {
+      throw new UnauthorizedException('Invalid or expired token');
+    }
+    return true;
+  }
+}</code></pre>
+<p>Create <code>src/auth/interfaces/jwt-payload.interface.ts</code> with <code>export interface JwtPayload { sub: string; email: string; }</code>. In <code>AuthService</code>, register hashes the password with <code>bcrypt.hash(password, 10)</code> and creates the user through <code>UsersService</code>. Login finds the user, compares with <code>bcrypt.compare</code>, throws <code>UnauthorizedException('Invalid email or password')</code> on failure, and signs a token:</p>
+<pre><code>const accessToken = await this.jwtService.signAsync({ sub: user.id, email: user.email });
+return { accessToken, user: { id: user.id, email: user.email, name: user.name, role: user.role } };</code></pre>
+<p>In <code>AuthController</code> expose three routes: <code>POST /auth/register</code> (public), <code>POST /auth/login</code> with <code>@HttpCode(HttpStatus.OK)</code> (public), and <code>GET /auth/me</code> protected with <code>@UseGuards(JwtAuthGuard)</code> that reads <code>@Req() request: AuthenticatedRequest</code> and returns the user for <code>request.user.sub</code>.</p>
+
+<h2>6. Run and verify the new project</h2>
+<pre><code>npm run build       # compile; must finish with 0 errors
+npm run lint        # static checks
+npm test            # unit tests
+docker compose ps   # Postgres must be healthy
+npm run start:dev   # start with hot reload</code></pre>
+<p>Wait until the log says the API and Swagger URLs, then check each item below:</p>
+<table>
+  <tr><th>Check</th><th>How</th><th>Expected</th></tr>
+  <tr><td>Health</td><td><code>GET http://localhost:3000/api/health</code></td><td>200 <code>{"status":"ok","database":"up"}</code></td></tr>
+  <tr><td>Swagger UI</td><td>Open <code>http://localhost:3000/docs</code></td><td>Page loads with your endpoints</td></tr>
+  <tr><td>Register</td><td><code>POST /api/auth/register</code> with email, password, name</td><td>201 with <code>accessToken</code> and user</td></tr>
+  <tr><td>Login</td><td><code>POST /api/auth/login</code> with the same email and password</td><td>200 with a token</td></tr>
+  <tr><td>Protected route</td><td><code>GET /api/auth/me</code> with <code>Authorization: Bearer &lt;token&gt;</code></td><td>200 with the user</td></tr>
+  <tr><td>Unauthorized</td><td>Call the protected route with no token</td><td>401 JSON error</td></tr>
+  <tr><td>Bad input</td><td>Register with <code>email: "not-an-email"</code></td><td>400 with a message array</td></tr>
+  <tr><td>Unknown route</td><td><code>GET /api/nope</code></td><td>404 JSON error</td></tr>
+</table>
+<pre><code># quick health check with curl
+curl -i http://localhost:3000/api/health
+
+# register with curl
+curl -i -X POST http://localhost:3000/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"ada@example.com\",\"password\":\"Password123!\",\"name\":\"Ada\"}"</code></pre>
+<div class="good"><b>Your project is working when</b>the build and lint pass, the health check returns 200 with the database up, you can register and log in, protected routes return 401 without a token and 200 with one, and Swagger opens at <code>/docs</code>. At that point you have a real foundation and can add features with the module guide.</div>
+
+<h2>7. Command cheat sheet</h2>
+<table>
+  <tr><th>Goal</th><th>Command</th></tr>
+  <tr><td>Check tools</td><td><code>node -v</code>, <code>npm -v</code>, <code>nest --version</code>, <code>docker --version</code></td></tr>
+  <tr><td>Install Nest CLI</td><td><code>npm install -g @nestjs/cli</code></td></tr>
+  <tr><td>New project</td><td><code>nest new my-app --package-manager npm --strict</code></td></tr>
+  <tr><td>Install dependencies</td><td><code>npm install &lt;package&gt;</code>, dev only: <code>npm install -D &lt;package&gt;</code></td></tr>
+  <tr><td>Start dev server</td><td><code>npm run start:dev</code></td></tr>
+  <tr><td>Compile / lint / test</td><td><code>npm run build</code>, <code>npm run lint</code>, <code>npm test</code></td></tr>
+  <tr><td>Generate a whole feature</td><td><code>nest g resource posts</code></td></tr>
+  <tr><td>Generate one piece</td><td><code>nest g module posts</code>, <code>nest g controller posts --no-spec</code>, <code>nest g service posts --no-spec</code></td></tr>
+  <tr><td>Start / stop / view database</td><td><code>docker compose up -d</code>, <code>docker compose down</code>, <code>docker compose ps</code></td></tr>
+  <tr><td>Open a psql shell in the container</td><td><code>docker compose exec postgres psql -U postgres -d my_app</code></td></tr>
+</table>
+
+<h2>8. Setup mistakes to avoid</h2>
+<table>
+  <tr><th>Mistake</th><th>What happens</th><th>Fix</th></tr>
+  <tr><td><code>.env</code> committed to git</td><td>Secrets leak into history</td><td>Add <code>.env</code> to <code>.gitignore</code> first; if leaked, rotate the secret</td></tr>
+  <tr><td>Postgres not running</td><td>App fails at startup or health returns 503</td><td><code>docker compose up -d</code> and check <code>docker compose ps</code></td></tr>
+  <tr><td>Port already in use</td><td><code>EADDRINUSE</code> (3000) or Postgres bind failure (5432)</td><td>Change <code>PORT</code> or the host port in compose and <code>DB_PORT</code></td></tr>
+  <tr><td>Forgetting <code>.js</code> on relative imports</td><td>Build errors in this ESM template</td><td>Write <code>'./app.module.js'</code>, not <code>'./app.module'</code></td></tr>
+  <tr><td><code>ConfigModule</code> not global or env schema missing</td><td>ConfigService is undefined in other modules or bad env passes silently</td><td>Keep <code>isGlobal: true</code> and the Joi schema</td></tr>
+  <tr><td>No <code>ValidationPipe</code></td><td>Invalid bodies reach the database</td><td>Register it globally in <code>main.ts</code></td></tr>
+  <tr><td>No <code>AllExceptionsFilter</code></td><td>Errors have inconsistent shapes</td><td>Register it globally in <code>main.ts</code></td></tr>
+  <tr><td><code>synchronize: true</code> in production</td><td>Unexpected schema changes or data loss</td><td>Set <code>DB_SYNCHRONIZE=false</code> in production and use migrations</td></tr>
+  <tr><td>JWT secret left as a placeholder in production</td><td>Anyone can forge tokens</td><td>Use a long random secret from the environment</td></tr>
+  <tr><td>Forgetting to register a new module in <code>AppModule</code></td><td>Its routes return 404</td><td>Add it to <code>imports</code></td></tr>
+  <tr><td>Installing twenty packages at the start</td><td>Slow, confusing, unused code</td><td>Start with the list in section 3, add as needed</td></tr>
+</table>
+
+<h2>9. Interview questions about project setup</h2>
+
+<div class="qa">
+  <div class="q">Q: How do you start and structure a new NestJS project?</div>
+  <div class="a">Install Node and the Nest CLI, run <code>nest new</code>, then add configuration, database, validation, Swagger and auth. Organise code by feature: each module has its own controller, service, DTOs and entity folder, and the root <code>AppModule</code> imports them. Shared cross-cutting code goes in <code>common/</code>, environment rules in <code>config/</code>.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you manage environment variables and secrets?</div>
+  <div class="a">Use <code>@nestjs/config</code> with <code>isGlobal: true</code>. Validate variables at startup with a Joi schema so the app fails fast if something required is missing. Keep real values in <code>.env</code>, which is git-ignored, and commit <code>.env.example</code> with placeholders only.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Why put the database connection in its own module?</div>
+  <div class="a">It separates infrastructure from features and uses <code>TypeOrmModule.forRootAsync</code> so connection settings come from <code>ConfigService</code>. Feature modules only import <code>TypeOrmModule.forFeature([Entity])</code>, which keeps them focused on their own tables.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Why use a global ValidationPipe with whitelist, forbidNonWhitelisted and transform?</div>
+  <div class="a"><code>whitelist</code> removes properties not declared in the DTO. <code>forbidNonWhitelisted</code> goes further and returns 400 when extra fields are sent. <code>transform</code> converts input into real DTO instances and applies <code>@Type()</code> conversions, which query parameters need because they arrive as strings.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Why have a health endpoint?</div>
+  <div class="a">It gives load balancers, containers and monitoring a cheap way to check the service is alive, and by querying the database it proves the app can actually serve requests instead of only listening on a port.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: TypeORM synchronize vs migrations?</div>
+  <div class="a"><code>synchronize</code> lets TypeORM change tables automatically from entities, which is fine for local development and dangerous in production because it can drop or alter columns unexpectedly. Production should use versioned migrations controlled by the team.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Why separate request and response DTOs in a starter?</div>
+  <div class="a">Request DTOs validate and document what clients may send. Response DTOs control exactly what leaves the server, preventing secrets such as password hashes from leaking and keeping the API contract stable when entities change.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How does the auth starter work?</div>
+  <div class="a">Registration hashes the password with bcrypt and stores the user. Login verifies the password and signs a JWT containing the user id and email. A guard reads the <code>Authorization: Bearer</code> header, verifies the token with the configured secret, and attaches the payload to <code>request.user</code>. Protected controllers use <code>@UseGuards(JwtAuthGuard)</code>.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you add a new feature to the project?</div>
+  <div class="a">Run <code>nest g resource posts</code> (or create the files manually), write the entity and DTOs, implement the service and controller, register the module in <code>AppModule</code>, document with Swagger, test, and verify the routes. See the module guide for the complete worked example.</div>
+</div>
+
+<h2>10. Checklist</h2>
+<ul class="checklist">
+  <li>[ ] Confirm <code>node -v</code>, <code>npm -v</code>, <code>nest --version</code> and <code>docker --version</code> all respond.</li>
+  <li>[ ] Create the project with <code>nest new my-app --package-manager npm --strict</code> and see it run once.</li>
+  <li>[ ] Add <code>.gitignore</code> with <code>.env</code>, <code>node_modules/</code>, <code>dist/</code> before any commit.</li>
+  <li>[ ] Install the package list from section 3.</li>
+  <li>[ ] Create <code>.env</code>, <code>.env.example</code> and <code>src/config/env.validation.ts</code>.</li>
+  <li>[ ] Create <code>docker-compose.yml</code>, run <code>docker compose up -d</code> and confirm healthy.</li>
+  <li>[ ] Create <code>database.module.ts</code>, <code>all-exceptions.filter.ts</code> and the configured <code>main.ts</code>.</li>
+  <li>[ ] Create the health, users and auth modules and wire them in <code>AppModule</code>.</li>
+  <li>[ ] Run build, lint, tests and the dev server.</li>
+  <li>[ ] Verify health, docs, register, login, protected route, 401, 400 and 404.</li>
+  <li>[ ] Remove the generated sample controller/service and any scaffold extras you do not want.</li>
+  <li>[ ] Add your first feature using the module guide (<code>posts</code>), then push to git.</li>
+</ul>
+
+<div class="good"><b>The one-sentence summary</b>Create the app with the Nest CLI, install only the packages you need for database, config, validation, docs and auth, then add <code>.env</code>, Docker Postgres, a database module, a global error filter, configured <code>main.ts</code>, and feature modules (health, users, auth) registered in <code>AppModule</code>, and verify every piece with a real request.</div>
+
+<div class="footer-note">
+  Companion guides: <code>docs/NestJS-Module-Guide.pdf</code> (build a feature module end to end) and <code>docs/NestJS-Swagger-Guide.pdf</code> (request and response documentation).
+  This project's own setup: <code>docs/NestJS-Project-Setup-Guide.pdf</code>.
+</div>
+</body>
+</html>

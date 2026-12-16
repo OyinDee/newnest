@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Building a NestJS Module End to End: A Plain-English Guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Arial, "Segoe UI", sans-serif;
+    color: #000;
+    background: #fff;
+    line-height: 1.5;
+    font-size: 10.5pt;
+    margin: 0;
+  }
+  h1 { font-size: 22pt; margin: 0 0 8px; line-height: 1.2; }
+  h2 {
+    font-size: 14pt; margin: 24px 0 8px;
+    padding-bottom: 4px; border-bottom: 1px solid #000;
+    page-break-after: avoid;
+  }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; page-break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 12px 0 4px; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 10px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 9.2pt;
+  }
+  pre {
+    border: 1px solid #000;
+    padding: 9px 11px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.5pt;
+    line-height: 1.42;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    margin: 8px 0 12px;
+    page-break-inside: avoid;
+    background: #fff;
+    color: #000;
+  }
+  pre code { background: transparent; padding: 0; font-size: inherit; }
+  .cover {
+    border: 2px solid #000;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+  }
+  .cover p { margin: 6px 0 0; }
+  .cover .tag {
+    font-size: 8.5pt;
+    letter-spacing: 1px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .plain, .warn, .good {
+    border: 1px solid #000;
+    padding: 8px 11px;
+    margin: 10px 0;
+  }
+  .plain b, .warn b, .good b { display: block; margin-bottom: 2px; }
+  table {
+    width: 100%; border-collapse: collapse;
+    margin: 10px 0 14px; font-size: 9.3pt;
+    page-break-inside: avoid;
+  }
+  th {
+    text-align: left; padding: 6px 8px;
+    border: 1px solid #000; font-weight: 700;
+  }
+  td { padding: 6px 8px; border: 1px solid #000; vertical-align: top; }
+  .toc { border: 1px solid #000; padding: 10px 18px; margin: 12px 0 8px; }
+  .toc ol { margin: 4px 0; }
+  .qa { margin: 9px 0; page-break-inside: avoid; }
+  .qa .q { font-weight: 700; }
+  .qa .a { margin: 2px 0 0; }
+  .flow {
+    display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px;
+    margin: 12px 0 14px;
+  }
+  .flow .box {
+    flex: 1 1 90px; border: 1px solid #000;
+    padding: 7px 5px; text-align: center; font-size: 8.4pt;
+    page-break-inside: avoid;
+  }
+  .flow .box b { display: block; font-size: 9pt; margin-bottom: 2px; }
+  .flow .arrow { align-self: center; font-weight: 700; font-size: 12pt; }
+  .folder {
+    border: 1px solid #000;
+    padding: 10px 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.8pt; line-height: 1.5;
+    margin: 8px 0 12px;
+    white-space: pre-wrap;
+    page-break-inside: avoid;
+  }
+  .footer-note {
+    margin-top: 22px; font-size: 8.8pt;
+    border-top: 1px solid #000; padding-top: 6px;
+  }
+  .checklist li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="tag">INTERVIEW PREP + REFERENCE</div>
+  <h1>Building a NestJS Module End to End</h1>
+  <p>From <code>nest g resource</code> to a working, documented, tested REST endpoint. A plain-English guide using the <b>newnest</b> project with PostgreSQL, TypeORM and JWT auth.</p>
+</div>
+
+<div class="toc">
+  <b>What is inside</b>
+  <ol>
+    <li>The big picture: what a module is and how a request flows</li>
+    <li>The building blocks and what each one is responsible for</li>
+    <li>Full worked example: build the <b>posts</b> module</li>
+    <li>How request and response actually work</li>
+    <li>How to create modules manually, without the generator</li>
+    <li>Common mistakes and how to fix them</li>
+    <li>Interview questions with short answers</li>
+    <li>Practice checklist</li>
+  </ol>
+</div>
+
+<h2>1. The big picture: what a module is and how a request flows</h2>
+<p>A <b>module</b> is a folder that groups one feature of your app. It tells Nest: "these controllers handle the routes, these services hold the logic, and these are the database tables this feature needs." Your project already has modules for <code>auth</code>, <code>users</code>, <code>health</code> and <code>database</code>. A new feature like <b>posts</b> is just one more module.</p>
+
+<h3>The journey of one request (POST /api/posts)</h3>
+<div class="flow">
+  <div class="box"><b>1. Request</b>JSON arrives over HTTP</div>
+  <div class="arrow">&#8594;</div>
+  <div class="box"><b>2. Pipe</b>ValidationPipe validates and transforms the body</div>
+  <div class="arrow">&#8594;</div>
+  <div class="box"><b>3. Guard</b>JwtAuthGuard checks the Bearer token</div>
+  <div class="arrow">&#8594;</div>
+  <div class="box"><b>4. Controller</b>Receives the DTO, calls the service</div>
+  <div class="arrow">&#8594;</div>
+  <div class="box"><b>5. Service</b>Business rules, throws exceptions if wrong</div>
+  <div class="arrow">&#8594;</div>
+  <div class="box"><b>6. Repository</b>TypeORM reads or writes Postgres</div>
+</div>
+<p>Then the result travels back: Service maps the entity to a response DTO, the Controller returns it, Nest sends JSON with status 201. If anything throws, the <code>AllExceptionsFilter</code> turns it into a clean JSON error.</p>
+<div class="plain"><b>In plain English</b>Controller = receptionist (takes the request). Service = the worker (decides and does the job). Repository = the filing clerk (talks to the database). Entity = the row. DTO = the form on the way in and the receipt on the way out.</div>
+
+<h3>What a feature module folder looks like</h3>
+<div class="folder">src/posts/
+  posts.module.ts            registers controller + service + entity
+  posts.controller.ts        routes, HTTP status, Swagger decorators
+  posts.service.ts           business logic, calls the repository
+  dto/
+    create-post.dto.ts       incoming body + validation + @ApiProperty
+    update-post.dto.ts       same but every field optional
+    find-posts-query.dto.ts  query parameters like page and limit
+    post-response.dto.ts     the shape you send back
+  entities/
+    post.entity.ts           TypeORM table definition</div>
+
+<h2>2. The building blocks and what each one is responsible for</h2>
+<table>
+  <tr><th>Piece</th><th>Job</th><th>Keep out of it</th></tr>
+  <tr><td><b>Module</b> (<code>@Module</code>)</td><td>Declares controllers, providers and imported TypeORM features; exports providers other modules can use</td><td>Business logic, route code</td></tr>
+  <tr><td><b>Controller</b></td><td>Maps URL + HTTP method to a method, reads params, body and query, calls the service, sets status codes</td><td>Database calls, complex rules</td></tr>
+  <tr><td><b>Service</b></td><td>Business logic, validation against existing data, database calls through the repository, throwing Nest exceptions</td><td>HTTP details like <code>@Req</code>, status codes</td></tr>
+  <tr><td><b>Entity</b></td><td>TypeORM description of a table and its columns</td><td>API response shapes (do not return it raw)</td></tr>
+  <tr><td><b>Request DTO</b></td><td>Shape of the input plus validation rules and Swagger docs</td><td>Database columns that clients should not set</td></tr>
+  <tr><td><b>Response DTO</b></td><td>Exact shape sent to the client, documented in Swagger</td><td>Secrets like <code>passwordHash</code></td></tr>
+  <tr><td><b>Repository</b></td><td>TypeORM object with <code>find</code>, <code>findOne</code>, <code>save</code>, <code>delete</code>, query builder</td><td>Directly in controllers</td></tr>
+</table>
+<div class="warn"><b>Project-specific rule</b>Your project uses ESM (<code>"type": "module"</code>). Every relative import must end in <code>.js</code>, for example <code>import { PostsService } from './posts.service.js'</code>, even though the file on disk is <code>.ts</code>. Forgetting this breaks the build.</div>
+
+<h2>3. Full worked example: build the posts module</h2>
+<p>Follow these steps in order. Each step ends with a file that is complete and ready to use.</p>
+
+<h3>Step 0: generate the skeleton</h3>
+<pre><code>nest g resource posts</code></pre>
+<p>When asked, choose <b>REST API</b> and then <b>CRUD entry points: yes</b>. The generator creates the module, controller, service, entity and DTO files, and registers the module. Then delete the generated spec files if you do not want them, or keep them. The generator does not know your database columns, so you will rewrite the files below.</p>
+
+<h3>Step 1: write the entity (the table)</h3>
+<pre><code>// src/posts/entities/post.entity.ts
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+
+@Entity('posts')
+export class Post {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column({ length: 150 })
+  title: string;
+
+  @Column({ type: 'text' })
+  body: string;
+
+  @Column({ default: false })
+  published: boolean;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt: Date;
+}</code></pre>
+<p>What each decorator does: <code>@Entity('posts')</code> names the table. <code>@PrimaryGeneratedColumn('uuid')</code> creates an id automatically. <code>@Column</code> defines a column with its type and options. <code>@CreateDateColumn</code> and <code>@UpdateDateColumn</code> are filled in by the database automatically.</p>
+<div class="plain"><b>How does the table get created?</b>Your <code>DatabaseModule</code> has <code>synchronize: true</code> from <code>DB_SYNCHRONIZE</code> and <code>autoLoadEntities: true</code>. When the app boots, TypeORM sees <code>Post</code> because the module imports <code>TypeOrmModule.forFeature([Post])</code>, and creates or updates the <code>posts</code> table. In production set <code>DB_SYNCHRONIZE=false</code> and use migrations.</div>
+
+<h3>Step 2: write the request DTOs (the form coming in)</h3>
+<pre><code>// src/posts/dto/create-post.dto.ts
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
+
+export class CreatePostDto {
+  @ApiProperty({ example: 'My first post', maxLength: 150 })
+  @IsString()
+  @Length(1, 150)
+  title: string;
+
+  @ApiProperty({ example: 'Hello world' })
+  @IsString()
+  body: string;
+
+  @ApiPropertyOptional({ example: false, default: false })
+  @IsOptional()
+  @IsBoolean()
+  published?: boolean;
+}</code></pre>
+<pre><code>// src/posts/dto/update-post.dto.ts
+import { PartialType } from '@nestjs/swagger';
+import { CreatePostDto } from './create-post.dto.js';
+
+export class UpdatePostDto extends PartialType(CreatePostDto) {}</code></pre>
+<p><code>PartialType</code> copies every field and its validation plus Swagger docs, then makes them all optional. That is exactly what a PATCH body needs.</p>
+<pre><code>// src/posts/dto/find-posts-query.dto.ts
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+
+export class FindPostsQueryDto {
+  @ApiPropertyOptional({ example: 1, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @ApiPropertyOptional({ example: 20, default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 20;
+
+  @ApiPropertyOptional({ example: 'hello' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+}</code></pre>
+<div class="warn"><b>Why <code>@Type(() =&gt; Number)</code> matters</b>Query strings arrive as text, so <code>?page=2</code> is the string "2". Your global <code>ValidationPipe</code> has <code>transform: true</code>, so this decorator converts it to a real number before <code>@IsInt()</code> runs. Without it, validation fails.</div>
+
+<h3>Step 3: write the response DTOs (the receipt going out)</h3>
+<pre><code>// src/posts/dto/post-response.dto.ts
+import { ApiProperty } from '@nestjs/swagger';
+
+export class PostResponseDto {
+  @ApiProperty({ example: '69afefc3-7ea5-4ecd-96a0-03ff837b3766' })
+  id: string;
+
+  @ApiProperty({ example: 'My first post' })
+  title: string;
+
+  @ApiProperty({ example: 'Hello world' })
+  body: string;
+
+  @ApiProperty({ example: false })
+  published: boolean;
+
+  @ApiProperty({ example: '2026-12-15T16:41:31.430Z' })
+  createdAt: Date;
+
+  @ApiProperty({ example: '2026-12-15T16:41:31.430Z' })
+  updatedAt: Date;
+}
+
+export class PaginatedPostsDto {
+  @ApiProperty({ type: [PostResponseDto] })
+  data: PostResponseDto[];
+
+  @ApiProperty({ example: 42 })
+  total: number;
+
+  @ApiProperty({ example: 1 })
+  page: number;
+
+  @ApiProperty({ example: 20 })
+  limit: number;
+}</code></pre>
+<p>This class is the contract with the frontend. If you later add a private column to the entity, the API response and the docs stay unchanged because they only know about this DTO.</p>
+
+<h3>Step 4: write the service (the business logic)</h3>
+<pre><code>// src/posts/posts.service.ts
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { CreatePostDto } from './dto/create-post.dto.js';
+import { FindPostsQueryDto } from './dto/find-posts-query.dto.js';
+import { PostResponseDto } from './dto/post-response.dto.js';
+import { PaginatedPostsDto } from './dto/post-response.dto.js';
+import { UpdatePostDto } from './dto/update-post.dto.js';
+import { Post } from './entities/post.entity.js';
+
+@Injectable()
+export class PostsService {
+  constructor(
+    @InjectRepository(Post)
+    private readonly posts: Repository&lt;Post&gt;,
+  ) {}
+
+  private toResponse(post: Post): PostResponseDto {
+    return {
+      id: post.id,
+      title: post.title,
+      body: post.body,
+      published: post.published,
+      createdAt: post.createdAt,
+      updatedAt: post.updatedAt,
+    };
+  }
+
+  async create(dto: CreatePostDto): Promise&lt;PostResponseDto&gt; {
+    const post = this.posts.create(dto);
+    return this.toResponse(await this.posts.save(post));
+  }
+
+  async findAll(query: FindPostsQueryDto): Promise&lt;PaginatedPostsDto&gt; {
+    const { page, limit, search } = query;
+    const qb = this.posts.createQueryBuilder('post');
+
+    if (search) {
+      qb.where(
+        'post.title ILIKE :search OR post.body ILIKE :search',
+        { search: `%${search}%` },
+      );
+    }
+
+    qb.orderBy('post.createdAt', 'DESC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [posts, total] = await qb.getManyAndCount();
+    return {
+      data: posts.map((post) =&gt; this.toResponse(post)),
+      total,
+      page,
+      limit,
+    };
+  }
+
+  async findOne(id: string): Promise&lt;PostResponseDto&gt; {
+    const post = await this.posts.findOne({ where: { id } });
+    if (!post) {
+      throw new NotFoundException(`Post ${id} not found`);
+    }
+    return this.toResponse(post);
+  }
+
+  async update(id: string, dto: UpdatePostDto): Promise&lt;PostResponseDto&gt; {
+    const post = await this.posts.findOne({ where: { id } });
+    if (!post) {
+      throw new NotFoundException(`Post ${id} not found`);
+    }
+    Object.assign(post, dto);
+    return this.toResponse(await this.posts.save(post));
+  }
+
+  async remove(id: string): Promise&lt;void&gt; {
+    const result = await this.posts.delete(id);
+    if (!result.affected) {
+      throw new NotFoundException(`Post ${id} not found`);
+    }
+  }
+}</code></pre>
+<div class="plain"><b>Key ideas in this service</b>
+1. <code>@InjectRepository(Post)</code> gives you the repository for that entity.
+2. Business logic lives here, not in the controller.
+3. Missing records throw <code>NotFoundException</code>, which becomes a 404 JSON error automatically.
+4. <code>toResponse</code> converts the entity into the response DTO, so the API never leaks database columns.
+5. Pagination uses <code>skip</code> and <code>take</code> plus <code>getManyAndCount</code>, which returns the page and the total in one go.</div>
+
+<h3>Step 5: write the controller (the routes)</h3>
+<pre><code>// src/posts/posts.controller.ts
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { CreatePostDto } from './dto/create-post.dto.js';
+import { FindPostsQueryDto } from './dto/find-posts-query.dto.js';
+import {
+  PaginatedPostsDto,
+  PostResponseDto,
+} from './dto/post-response.dto.js';
+import { UpdatePostDto } from './dto/update-post.dto.js';
+import { PostsService } from './posts.service.js';
+
+@ApiTags('posts')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('posts')
+export class PostsController {
+  constructor(private readonly postsService: PostsService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a post' })
+  @ApiCreatedResponse({ type: PostResponseDto })
+  @ApiBadRequestResponse({ description: 'Validation failed' })
+  create(@Body() dto: CreatePostDto) {
+    return this.postsService.create(dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'List posts with pagination and search' })
+  @ApiOkResponse({ type: PaginatedPostsDto })
+  findAll(@Query() query: FindPostsQueryDto) {
+    return this.postsService.findAll(query);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get one post by id' })
+  @ApiParam({ name: 'id', example: '69afefc3-7ea5-4ecd-96a0-03ff837b3766' })
+  @ApiOkResponse({ type: PostResponseDto })
+  @ApiNotFoundResponse({ description: 'Post not found' })
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.postsService.findOne(id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Update a post' })
+  @ApiOkResponse({ type: PostResponseDto })
+  @ApiBadRequestResponse({ description: 'Validation failed' })
+  @ApiNotFoundResponse({ description: 'Post not found' })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePostDto,
+  ) {
+    return this.postsService.update(id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a post' })
+  @ApiNoContentResponse({ description: 'Post deleted' })
+  @ApiNotFoundResponse({ description: 'Post not found' })
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.postsService.remove(id);
+  }
+}</code></pre>
+<p>Notice: the controller is thin. It does not touch the database, does not decide what a 404 means, and does not format errors. It only maps HTTP to service calls. <code>ParseUUIDPipe</code> rejects a malformed id with 400 before the service runs.</p>
+
+<h3>Step 6: write the module file</h3>
+<pre><code>// src/posts/posts.module.ts
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Post } from './entities/post.entity.js';
+import { PostsController } from './posts.controller.js';
+import { PostsService } from './posts.service.js';
+
+@Module({
+  imports: [TypeOrmModule.forFeature([Post])],
+  controllers: [PostsController],
+  providers: [PostsService],
+})
+export class PostsModule {}</code></pre>
+<ul>
+  <li><b>imports:</b> <code>TypeOrmModule.forFeature([Post])</code> makes the <code>Post</code> repository injectable in this module.</li>
+  <li><b>controllers:</b> every controller class that belongs to this feature.</li>
+  <li><b>providers:</b> every service this module owns so Nest can create and inject it.</li>
+  <li><b>exports:</b> add <code>exports: [PostsService]</code> only if another module needs to inject this service.</li>
+</ul>
+
+<h3>Step 7: register the module in the app</h3>
+<pre><code>// src/app.module.ts
+import { PostsModule } from './posts/posts.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, validationSchema: envValidationSchema }),
+    DatabaseModule,
+    HealthModule,
+    UsersModule,
+    AuthModule,
+    PostsModule,   // &lt;-- add your new module here
+  ],
+})
+export class AppModule {}</code></pre>
+<p>If you used <code>nest g resource</code>, the generator may already have added it. Check <code>src/app.module.ts</code> to be sure. Without this line the routes do not exist at all.</p>
+
+<h3>Step 8: write a test (optional but worth it)</h3>
+<pre><code>// src/posts/posts.service.spec.ts
+import { NotFoundException } from '@nestjs/common';
+import type { Repository } from 'typeorm';
+import { PostsService } from './posts.service.js';
+import { Post } from './entities/post.entity.js';
+
+describe('PostsService', () => {
+  it('throws NotFoundException when a post is missing', async () => {
+    const repo = {
+      findOne: vi.fn().mockResolvedValue(null),
+    } as unknown as Repository&lt;Post&gt;;
+    const service = new PostsService(repo);
+
+    await expect(service.findOne('missing-id')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+});</code></pre>
+<p>Unit tests mock the repository so they need no database. E2E tests boot the whole app and send real HTTP requests, like the existing <code>test/app.e2e-spec.ts</code>. A typical e2e flow for posts is: register or login, take the <code>accessToken</code>, POST a post, GET it back, PATCH it, DELETE it.</p>
+
+<h3>Step 9: build, run and verify</h3>
+<pre><code>npm run build        # must pass with 0 errors
+npm run lint         # oxlint
+npm test             # unit tests
+npm run start:dev    # start API, wait for the "API running" log</code></pre>
+<p>Then test in Swagger at <code>http://localhost:3000/docs</code>:</p>
+<ol>
+  <li>Call <code>POST /api/auth/register</code> to get a token.</li>
+  <li>Click <b>Authorize</b> and paste the token.</li>
+  <li>Call <code>POST /api/posts</code> with <code>{"title":"Hello","body":"World"}</code>. Expect 201 with an id.</li>
+  <li>Call <code>GET /api/posts</code>. Expect the paginated list.</li>
+  <li>Call <code>POST /api/posts</code> with an empty body. Expect 400 with a message array.</li>
+  <li>Call <code>DELETE /api/posts/&lt;id&gt;</code>. Expect 204. Call it again. Expect 404.</li>
+</ol>
+<div class="good"><b>You are done when</b>Swagger shows the request and response schemas, all five routes work with a token, invalid input returns 400, missing records return 404, and the table exists in Postgres.</div>
+
+<h2>4. How request and response actually work</h2>
+
+<h3>What happens to the request body</h3>
+<ol>
+  <li>Express reads the JSON text and turns it into a JavaScript object.</li>
+  <li>The global <code>ValidationPipe</code> in <code>main.ts</code> runs with three options:
+    <ul>
+      <li><code>whitelist: true</code> removes fields the DTO does not declare.</li>
+      <li><code>forbidNonWhitelisted: true</code> instead returns 400 if extra fields are sent.</li>
+      <li><code>transform: true</code> converts the plain object into a real DTO instance and applies <code>@Type()</code> conversions.</li>
+    </ul>
+  </li>
+  <li><code>class-validator</code> checks every decorator on the DTO. Any failure becomes a 400 with an array of messages.</li>
+  <li>The guard runs. With <code>@UseGuards(JwtAuthGuard)</code> and no valid <code>Authorization: Bearer &lt;token&gt;</code>, the request stops with 401.</li>
+  <li>The controller method runs and passes the typed DTO to the service.</li>
+</ol>
+<div class="plain"><b>In plain English</b>A DTO plus <code>ValidationPipe</code> is a security guard for your input. If a field is not declared in the DTO, it never reaches your service. If a rule fails, the database is never touched.</div>
+
+<h3>What happens to the response body</h3>
+<ol>
+  <li>The service returns a plain object shaped like the response DTO (built by <code>toResponse</code>).</li>
+  <li>The controller returns that value. Nest serializes it to JSON automatically.</li>
+  <li>The status code is 201 for POST by default, 200 for GET and PATCH, and 204 when you add <code>@HttpCode(HttpStatus.NO_CONTENT)</code> to DELETE.</li>
+  <li>If the service throws a Nest exception, the global <code>AllExceptionsFilter</code> catches it and returns a consistent JSON error with statusCode, error, message, path and timestamp.</li>
+</ol>
+
+<h3>Status code cheat sheet</h3>
+<table>
+  <tr><th>Code</th><th>Meaning</th><th>When your module returns it</th></tr>
+  <tr><td>200</td><td>OK</td><td>GET list, GET one, PATCH</td></tr>
+  <tr><td>201</td><td>Created</td><td>POST success</td></tr>
+  <tr><td>204</td><td>No Content</td><td>DELETE success, empty body</td></tr>
+  <tr><td>400</td><td>Bad Request</td><td>Validation failed, bad UUID, malformed JSON</td></tr>
+  <tr><td>401</td><td>Unauthorized</td><td>Missing, invalid or expired token</td></tr>
+  <tr><td>403</td><td>Forbidden</td><td>Valid token but not allowed (for example, not the owner)</td></tr>
+  <tr><td>404</td><td>Not Found</td><td>Record does not exist, or unknown route</td></tr>
+  <tr><td>409</td><td>Conflict</td><td>Duplicate value such as an email already in use</td></tr>
+  <tr><td>500</td><td>Internal Server Error</td><td>Unexpected bug; the real error is logged on the server</td></tr>
+</table>
+
+<h3>How to get the logged-in user in a handler</h3>
+<pre><code>import { Req, UseGuards } from '@nestjs/common';
+import {
+  JwtAuthGuard,
+  type AuthenticatedRequest,
+} from '../auth/guards/jwt-auth.guard.js';
+
+@Post()
+@UseGuards(JwtAuthGuard)
+create(@Req() request: AuthenticatedRequest, @Body() dto: CreatePostDto) {
+  const userId = request.user.sub;   // from the JWT payload
+  return this.postsService.create(dto, userId);
+}</code></pre>
+<p>If a post should belong to its author, add a <code>userId</code> column to the entity and pass it from the service, never from the request body.</p>
+
+<h2>5. How to create modules manually, without the generator</h2>
+<p>You do not need the CLI generator. The manual commands are useful when you want one piece at a time:</p>
+<pre><code>nest g module posts
+nest g controller posts --no-spec
+nest g service posts --no-spec</code></pre>
+<p>Or create files by hand. The minimum for a new module is three files plus one line in <code>AppModule</code>:</p>
+<ol>
+  <li>Create <code>src/posts/posts.module.ts</code> with <code>@Module({ controllers: [...], providers: [...] })</code>.</li>
+  <li>Create the controller and service classes.</li>
+  <li>Import <code>PostsModule</code> in <code>src/app.module.ts</code>.</li>
+  <li>Add the entity and DTOs when you need a database and input rules.</li>
+</ol>
+<p>Then add the pieces in this order: <b>entity, DTOs, service, controller, module, register in AppModule, tests, Swagger</b>. That order keeps each file valid when you save it.</p>
+<div class="warn"><b>Transactions</b>When one operation must write to two tables and fail as a whole, inject <code>DataSource</code> and use <code>this.dataSource.transaction(async (manager) =&gt; { ... })</code>. Inside the callback, use <code>manager.getRepository(Post)</code> instead of the normal repository.</div>
+
+<h2>6. Common mistakes and how to fix them</h2>
+<table>
+  <tr><th>Mistake</th><th>Symptom</th><th>Fix</th></tr>
+  <tr><td>Relative import without <code>.js</code></td><td>Build error in this ESM project</td><td>Write <code>'./posts.service.js'</code></td></tr>
+  <tr><td>Module not added to <code>AppModule</code></td><td>All routes return 404</td><td>Import <code>PostsModule</code> in <code>imports</code></td></tr>
+  <tr><td><code>TypeOrmModule.forFeature</code> missing</td><td>Nest cannot resolve the repository</td><td>Add it to the module imports</td></tr>
+  <tr><td>Service not in <code>providers</code></td><td>Nest cannot resolve <code>PostsService</code></td><td>Add it to module providers</td></tr>
+  <tr><td>Returning the entity directly</td><td>Leaks columns and breaks contracts</td><td>Map to a response DTO</td></tr>
+  <tr><td>Forgetting <code>transform: true</code> or <code>@Type(() =&gt; Number)</code></td><td>Query numbers fail validation</td><td>Keep both for query DTOs</td></tr>
+  <tr><td>Throwing <code>new Error('not found')</code></td><td>Client gets 500 instead of 404</td><td>Throw <code>NotFoundException</code></td></tr>
+  <tr><td>Forgetting <code>await</code> on repository calls</td><td>Service returns a Promise inside JSON or empty data</td><td>Always <code>await</code> TypeORM calls</td></tr>
+  <tr><td>Using <code>synchronize: true</code> in production</td><td>Surprise schema changes or data loss</td><td>Use migrations and set it false</td></tr>
+  <tr><td>No Swagger response type</td><td>Docs show no response schema</td><td>Add <code>@ApiOkResponse({ type: PostResponseDto })</code></td></tr>
+  <tr><td>Circular imports between modules</td><td>Dependency resolution error</td><td>Move shared code to a shared module or use <code>forwardRef</code> as a last resort</td></tr>
+</table>
+
+<h2>7. Interview questions and short answers</h2>
+
+<div class="qa">
+  <div class="q">Q: What is a module in NestJS?</div>
+  <div class="a">A class decorated with <code>@Module</code> that groups related controllers, providers and imports. It defines a boundary for dependency injection and lets Nest wire the app together. Every Nest app has a root <code>AppModule</code>.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: What is dependency injection and how does Nest do it?</div>
+  <div class="a">Classes declare dependencies in their constructor and Nest creates and supplies the instances. Providers are registered in a module and resolved by token, usually the class itself. <code>@Injectable()</code> marks a class as a provider; <code>@InjectRepository(Post)</code> is a token-based injection for TypeORM repositories.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Walk me through the request lifecycle in NestJS.</div>
+  <div class="a">Middleware, then guards (authentication and authorization), then interceptors before the handler, then pipes (validation and transformation), then the controller and service, then interceptors after the handler, then exception filters if anything threw.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: What is the difference between a pipe, a guard, an interceptor and a filter?</div>
+  <div class="a">Pipes transform or validate input. Guards decide whether the request may proceed. Interceptors wrap the handler and can transform the result, for example map a response shape or log timing. Filters catch exceptions and shape the error response.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Why use DTOs instead of accepting plain objects?</div>
+  <div class="a">DTOs give a typed contract, validation rules, Swagger documentation and protection against unknown fields. Separate request and response DTOs keep secrets out and keep the API stable when the database schema changes.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Why keep logic in a service instead of the controller?</div>
+  <div class="a">Controllers should only handle HTTP concerns. Services hold reusable business logic, can be called from other modules, cron jobs or events, and are easy to unit test without an HTTP server.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you handle errors in NestJS?</div>
+  <div class="a">Throw built-in exceptions such as <code>NotFoundException</code>, <code>BadRequestException</code> or <code>ConflictException</code> from the service. Nest maps them to status codes. A global exception filter can make the error body consistent across every endpoint.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you paginate a list endpoint?</div>
+  <div class="a">Accept <code>page</code> and <code>limit</code> as validated query params, compute <code>skip = (page - 1) * limit</code>, use TypeORM's <code>skip</code> and <code>take</code> with <code>getManyAndCount</code>, and return a wrapper with <code>data</code>, <code>total</code>, <code>page</code> and <code>limit</code>.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you protect an endpoint, and how do you get the current user?</div>
+  <div class="a">Add <code>@UseGuards(JwtAuthGuard)</code> on the controller or handler. The guard verifies the Bearer token and attaches the decoded payload to <code>request.user</code>. Read it with <code>@Req()</code> and use <code>request.user.sub</code> as the user id.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you handle a multi-table write that must not partially fail?</div>
+  <div class="a">Use a database transaction with <code>DataSource.transaction</code>. If anything inside the callback throws, TypeORM rolls everything back. Use the provided <code>manager</code> for the repositories inside the transaction.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Which status code do you return for creating a resource or deleting one?</div>
+  <div class="a">201 Created for POST, with the created resource in the body. 204 No Content for DELETE using <code>@HttpCode(HttpStatus.NO_CONTENT)</code>.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you test a Nest service and an endpoint?</div>
+  <div class="a">For the service, instantiate it with a mocked repository and assert the logic and thrown exceptions. For an endpoint, use <code>@nestjs/testing</code> with Supertest to boot the app and send real HTTP requests, checking status codes and response bodies.</div>
+</div>
+
+<h2>8. Practice checklist</h2>
+<ul class="checklist">
+  <li>[ ] Run <code>nest g resource posts</code> and list every file it created.</li>
+  <li>[ ] Write the <code>Post</code> entity and confirm the <code>posts</code> table appears in the database after the app boots.</li>
+  <li>[ ] Write <code>CreatePostDto</code>, <code>UpdatePostDto</code> and <code>FindPostsQueryDto</code> with both validation and Swagger decorators.</li>
+  <li>[ ] Write <code>PostResponseDto</code> and <code>PaginatedPostsDto</code>.</li>
+  <li>[ ] Implement all five service methods and make sure missing records throw <code>NotFoundException</code>.</li>
+  <li>[ ] Implement the controller, protect it with <code>JwtAuthGuard</code>, and add Swagger decorators to every route.</li>
+  <li>[ ] Register <code>PostsModule</code> in <code>AppModule</code>.</li>
+  <li>[ ] Build, lint, then test all five routes in Swagger with a real token.</li>
+  <li>[ ] Send bad input (empty title, extra field, bad UUID) and confirm each returns 400 with a clear message.</li>
+  <li>[ ] Write one unit test for the service and one e2e test for the create-and-fetch flow.</li>
+  <li>[ ] Add one small feature yourself: filter by <code>?published=true</code>, or allow editing only your own posts. Then document it in Swagger.</li>
+</ul>
+
+<div class="good"><b>The one-sentence summary</b>Create a module folder with an entity, request DTOs, response DTOs, a service that owns the logic and throws Nest exceptions, and a thin controller that wires routes and Swagger; then register the module in <code>AppModule</code> and verify every route with a real request.</div>
+
+<div class="footer-note">
+  Companion guide to the newnest project. Run the app with <code>npm run start:dev</code>, then open <code>http://localhost:3000/docs</code>.
+  See also the Swagger-focused guide: <code>docs/NestJS-Swagger-Guide.pdf</code>.
+</div>
+</body>
+</html>

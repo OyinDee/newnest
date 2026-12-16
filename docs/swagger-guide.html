@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NestJS Swagger Docs: A Plain-English Guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Arial, "Segoe UI", sans-serif;
+    color: #000;
+    background: #fff;
+    line-height: 1.5;
+    font-size: 10.5pt;
+    margin: 0;
+  }
+  h1 { font-size: 22pt; margin: 0 0 8px; line-height: 1.2; }
+  h2 {
+    font-size: 14pt; margin: 24px 0 8px;
+    padding-bottom: 4px; border-bottom: 1px solid #000;
+    page-break-after: avoid;
+  }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; page-break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 12px 0 4px; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 10px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 9.2pt;
+  }
+  pre {
+    border: 1px solid #000;
+    padding: 9px 11px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.5pt;
+    line-height: 1.42;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    margin: 8px 0 12px;
+    page-break-inside: avoid;
+    background: #fff;
+    color: #000;
+  }
+  pre code { background: transparent; padding: 0; font-size: inherit; }
+  .cover {
+    border: 2px solid #000;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+  }
+  .cover p { margin: 6px 0 0; }
+  .cover .tag {
+    font-size: 8.5pt;
+    letter-spacing: 1px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .plain, .warn, .good {
+    border: 1px solid #000;
+    padding: 8px 11px;
+    margin: 10px 0;
+  }
+  .plain b, .warn b, .good b { display: block; margin-bottom: 2px; }
+  table {
+    width: 100%; border-collapse: collapse;
+    margin: 10px 0 14px; font-size: 9.3pt;
+    page-break-inside: avoid;
+  }
+  th {
+    text-align: left; padding: 6px 8px;
+    border: 1px solid #000; font-weight: 700;
+  }
+  td { padding: 6px 8px; border: 1px solid #000; vertical-align: top; }
+  .toc { border: 1px solid #000; padding: 10px 18px; margin: 12px 0 8px; }
+  .toc ol { margin: 4px 0; }
+  .qa { margin: 9px 0; page-break-inside: avoid; }
+  .qa .q { font-weight: 700; }
+  .qa .a { margin: 2px 0 0; }
+  .flow {
+    display: flex; flex-wrap: wrap; align-items: stretch; gap: 5px;
+    margin: 12px 0 14px;
+  }
+  .flow .box {
+    flex: 1 1 90px; border: 1px solid #000;
+    padding: 7px 5px; text-align: center; font-size: 8.4pt;
+    page-break-inside: avoid;
+  }
+  .flow .box b { display: block; font-size: 9pt; margin-bottom: 2px; }
+  .flow .arrow { align-self: center; font-weight: 700; font-size: 12pt; }
+  .folder {
+    border: 1px solid #000;
+    padding: 10px 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.8pt; line-height: 1.5;
+    margin: 8px 0 12px;
+    white-space: pre-wrap;
+    page-break-inside: avoid;
+  }
+  .footer-note {
+    margin-top: 22px; font-size: 8.8pt;
+    border-top: 1px solid #000; padding-top: 6px;
+  }
+  .checklist li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="tag">INTERVIEW PREP + REFERENCE</div>
+  <h1>Documenting Request &amp; Response Bodies in NestJS Swagger</h1>
+  <p>A plain-English guide built from your <b>newnest</b> project. What to type, why it works, and how to build the whole thing yourself.</p>
+</div>
+
+<div class="toc">
+  <b>What is inside</b>
+  <ol>
+    <li>The big picture: how NestJS builds your docs</li>
+    <li>Why your docs looked empty</li>
+    <li>Documenting the request body</li>
+    <li>Documenting the response body</li>
+    <li>Errors, lists, pagination and auth</li>
+    <li>Step-by-step recipe for a brand new resource</li>
+    <li>The shortcut: the Swagger CLI plugin</li>
+    <li>Common mistakes to avoid</li>
+    <li>Interview questions and short answers</li>
+    <li>Practice checklist</li>
+  </ol>
+</div>
+
+<h2>1. The big picture: how NestJS builds your docs</h2>
+<p><b>OpenAPI</b> is a written description of your API in a standard format (a JSON document). <b>Swagger UI</b> is the web page that reads that description and shows you a nice, clickable page.</p>
+<p>In your project, <code>src/main.ts</code> does three jobs at startup:</p>
+<pre><code>const swaggerConfig = new DocumentBuilder()
+  .setTitle('newnest API')
+  .setVersion('1.0')
+  .addBearerAuth()
+  .build();
+
+const document = SwaggerModule.createDocument(app, swaggerConfig);
+SwaggerModule.setup('docs', app, document);</code></pre>
+<ol>
+  <li><b>DocumentBuilder</b> sets the general info (title, version, auth type).</li>
+  <li><b>createDocument</b> walks every controller and DTO and writes the OpenAPI JSON.</li>
+  <li><b>setup</b> serves the Swagger UI page.</li>
+</ol>
+<table>
+  <tr><th>Address</th><th>What you see</th></tr>
+  <tr><td><code>/docs</code></td><td>The Swagger UI page</td></tr>
+  <tr><td><code>/docs-json</code></td><td>The raw OpenAPI JSON Nest generated</td></tr>
+  <tr><td><code>/api/...</code></td><td>Your actual REST endpoints</td></tr>
+</table>
+<div class="plain"><b>In plain English</b>Nest does not "look at your database" to make docs. It reads the <b>decorators</b> you put on your DTO classes and controller methods. No decorator, no documentation.</div>
+
+<h2>2. Why your docs looked empty</h2>
+<p>Your <code>RegisterDto</code> had validation decorators only:</p>
+<pre><code>export class RegisterDto {
+  @IsEmail()
+  email: string;
+
+  @IsString()
+  @MinLength(8)
+  password: string;
+}</code></pre>
+<p>Validation decorators control what the server <b>accepts at runtime</b>. They do not tell Swagger anything. That is why <code>/docs-json</code> showed this:</p>
+<pre><code>"RegisterDto": {
+  "type": "object",
+  "properties": {}
+}</code></pre>
+<p>And the response looked even barer, because no response type was given:</p>
+<pre><code>"responses": {
+  "201": { "description": "" }
+}</code></pre>
+<div class="warn"><b>The two jobs are separate</b><br><code>class-validator</code> decorators (<code>@IsEmail</code>, <code>@IsString</code>) = <b>enforce</b> the rules.<br><code>@nestjs/swagger</code> decorators (<code>@ApiProperty</code>) = <b>describe</b> the API. A good DTO has both.</div>
+
+<h2>3. Documenting the request body</h2>
+<p>Add <code>@ApiProperty()</code> to each field of the DTO that arrives in <code>@Body()</code>. With a DTO class as the body type, Swagger picks up the schema automatically. The controller method does not need any extra body decorator.</p>
+
+<h3>Step 1: add decorators to the DTO</h3>
+<pre><code>import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEmail, IsString, MinLength } from 'class-validator';
+
+export class RegisterDto {
+  @ApiProperty({ example: 'ada@example.com', format: 'email' })
+  @IsEmail()
+  email: string;
+
+  @ApiProperty({ example: 'Password123!', minLength: 8,
+    description: 'At least 8 characters' })
+  @IsString()
+  @MinLength(8)
+  password: string;
+
+  @ApiProperty({ example: 'Ada Lovelace', maxLength: 100 })
+  @IsString()
+  name: string;
+}</code></pre>
+
+<h3>Step 2: keep the controller simple</h3>
+<pre><code>@Post('register')
+@ApiOperation({ summary: 'Register a new account and get a token' })
+register(@Body() dto: RegisterDto) {
+  return this.authService.register(dto);
+}</code></pre>
+<p>After saving and restarting, <code>/docs</code> shows a real example body with email, password and name, and users can click <b>Try it out</b> and send a test request.</p>
+
+<h3>Useful @ApiProperty options</h3>
+<table>
+  <tr><th>Option</th><th>What it does</th></tr>
+  <tr><td><code>example: 'ada@example.com'</code></td><td>Pre-fills the sample value in Swagger UI</td></tr>
+  <tr><td><code>description: '...'</code></td><td>Help text shown next to the field</td></tr>
+  <tr><td><code>required: false</code> or <code>@ApiPropertyOptional()</code></td><td>Marks the field optional</td></tr>
+  <tr><td><code>enum: ['user', 'admin']</code></td><td>Shows a dropdown of allowed values</td></tr>
+  <tr><td><code>default: 'user'</code></td><td>Shows the default value</td></tr>
+  <tr><td><code>minLength: 8</code>, <code>maxLength: 100</code></td><td>Adds numeric limits to the schema</td></tr>
+  <tr><td><code>isArray: true</code></td><td>Field is an array of the given type</td></tr>
+  <tr><td><code>type: () =&gt; OtherDto</code></td><td>Nested object type</td></tr>
+</table>
+
+<h3>When do I need @ApiBody?</h3>
+<p>Only when the body is not a normal DTO class, for example a raw array or an inline object. With a DTO class you do not need it.</p>
+<pre><code>@ApiBody({
+  schema: {
+    type: 'object',
+    properties: {
+      ids: { type: 'array', items: { type: 'string' } },
+    },
+  },
+})</code></pre>
+<h2>4. Documenting the response body</h2>
+<p>A response needs two things: a <b>response DTO class</b> that describes the shape, and a <b>response decorator</b> on the controller method that points to it.</p>
+<div class="plain"><b>In plain English</b>The request DTO describes what comes IN. The response DTO describes what goes OUT. They are usually different classes, and that is on purpose.</div>
+
+<h3>Step 1: create a response DTO</h3>
+<pre><code>import { ApiProperty } from '@nestjs/swagger';
+
+export class UserResponseDto {
+  @ApiProperty({ example: '69afefc3-7ea5-4ecd-96a0-03ff837b3766' })
+  id: string;
+
+  @ApiProperty({ example: 'ada@example.com' })
+  email: string;
+
+  @ApiProperty({ example: 'Ada Lovelace' })
+  name: string;
+
+  @ApiProperty({ example: 'user', enum: ['user', 'admin'] })
+  role: string;
+
+  @ApiProperty({ example: '2026-12-15T16:41:31.430Z' })
+  createdAt: Date;
+}
+
+export class AuthResponseDto {
+  @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiIs...' })
+  accessToken: string;
+
+  @ApiProperty({ type: UserResponseDto })
+  user: UserResponseDto;
+}</code></pre>
+<p>Notice the response DTO has <b>no</b> <code>passwordHash</code>. Only describe fields the client should actually receive.</p>
+
+<h3>Step 2: add response decorators to the controller</h3>
+<pre><code>@Post('register')
+@ApiOperation({ summary: 'Register a new account and get a token' })
+@ApiCreatedResponse({ type: AuthResponseDto, description: 'Account created' })
+@ApiBadRequestResponse({ description: 'Validation failed' })
+@ApiConflictResponse({ description: 'Email already exists' })
+register(@Body() dto: RegisterDto) {
+  return this.authService.register(dto);
+}</code></pre>
+<p>Common response decorators:</p>
+<table>
+  <tr><th>Decorator</th><th>Status</th><th>Use it for</th></tr>
+  <tr><td><code>@ApiCreatedResponse</code></td><td>201</td><td>After creating something (POST)</td></tr>
+  <tr><td><code>@ApiOkResponse</code></td><td>200</td><td>Normal successful reads and updates</td></tr>
+  <tr><td><code>@ApiNoContentResponse</code></td><td>204</td><td>Delete with no body</td></tr>
+  <tr><td><code>@ApiBadRequestResponse</code></td><td>400</td><td>Invalid input</td></tr>
+  <tr><td><code>@ApiUnauthorizedResponse</code></td><td>401</td><td>Missing or bad token</td></tr>
+  <tr><td><code>@ApiForbiddenResponse</code></td><td>403</td><td>Logged in but not allowed</td></tr>
+  <tr><td><code>@ApiNotFoundResponse</code></td><td>404</td><td>Record does not exist</td></tr>
+  <tr><td><code>@ApiConflictResponse</code></td><td>409</td><td>Duplicate email or similar</td></tr>
+  <tr><td><code>@ApiResponse({ status: 418, description: '...' })</code></td><td>any</td><td>Anything else</td></tr>
+</table>
+
+<h3>Arrays and nested objects</h3>
+<pre><code>// GET /api/users returns a list of users
+@Get()
+@ApiOkResponse({ type: [UserResponseDto] })
+findAll() { ... }
+
+// Or the same thing written a different way
+@ApiOkResponse({ type: UserResponseDto, isArray: true })
+
+// Nested object inside another DTO
+export class OrderResponseDto {
+  @ApiProperty({ type: UserResponseDto })
+  customer: UserResponseDto;
+
+  @ApiProperty({ type: [ProductResponseDto] })
+  items: ProductResponseDto[];
+}</code></pre>
+
+<div class="warn"><b>Big trap: do not document the database entity</b><br>If you write <code>@ApiOkResponse({ type: User })</code> using the TypeORM entity, Swagger will show <code>passwordHash</code> and every internal column. Use a separate response DTO and a small mapping function. Your service already removes the hash before returning data. The response DTO makes the docs tell the same truth.</div>
+
+<h2>5. Errors, lists, pagination and auth</h2>
+
+<h3>One shared error shape</h3>
+<p>Your <code>AllExceptionsFilter</code> always returns the same JSON error shape. Document it once and reuse it:</p>
+<pre><code>export class ErrorResponseDto {
+  @ApiProperty({ example: 400 })
+  statusCode: number;
+
+  @ApiProperty({ example: 'Bad Request' })
+  error: string;
+
+  @ApiProperty({ example: ['email must be an email'] })
+  message: string | string[];
+
+  @ApiProperty({ example: '/api/auth/register' })
+  path: string;
+
+  @ApiProperty({ example: '2026-12-15T16:41:31.840Z' })
+  timestamp: string;
+}</code></pre>
+<pre><code>@ApiResponse({ status: 400, type: ErrorResponseDto })
+@ApiResponse({ status: 401, type: ErrorResponseDto })</code></pre>
+
+<h3>Pagination wrapper</h3>
+<pre><code>export class PaginatedUsersDto {
+  @ApiProperty({ type: [UserResponseDto] })
+  data: UserResponseDto[];
+
+  @ApiProperty({ example: 42 })
+  total: number;
+
+  @ApiProperty({ example: 1 })
+  page: number;
+}
+
+@Get()
+@ApiOkResponse({ type: PaginatedUsersDto })
+@ApiQuery({ name: 'page', required: false, example: 1 })
+@ApiQuery({ name: 'limit', required: false, example: 20 })
+findAll(@Query('page') page = 1, @Query('limit') limit = 20) { ... }</code></pre>
+
+<h3>Auth in Swagger</h3>
+<p>Your project already has the two halves:</p>
+<ol>
+  <li><code>.addBearerAuth()</code> in <code>main.ts</code> adds the Authorize button.</li>
+  <li><code>@ApiBearerAuth()</code> on a controller or method tells Swagger that endpoint needs a token.</li>
+</ol>
+<p>To use it: call <code>POST /api/auth/login</code> in Swagger, copy the <code>accessToken</code>, click <b>Authorize</b> at the top, paste the token, then call any protected endpoint with <b>Try it out</b>.</p>
+
+<h2>6. Step-by-step recipe for a brand new resource</h2>
+<p>This is the order to follow when you build a resource yourself, for example <code>posts</code>. Follow it every time until it becomes automatic.</p>
+
+<h3>Step 1: generate the resource</h3>
+<pre><code>nest g resource posts</code></pre>
+<p>Choose REST API, then CRUD. It creates a module, controller, service, DTOs and entity folder.</p>
+
+<h3>Step 2: write the entity</h3>
+<pre><code>// src/posts/entities/post.entity.ts
+@Entity('posts')
+export class Post {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column()
+  title: string;
+
+  @Column('text')
+  body: string;
+
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+}</code></pre>
+
+<h3>Step 3: write the request DTOs</h3>
+<p>Every field gets a validation decorator for the runtime rule and an <code>@ApiProperty</code> for the docs:</p>
+<pre><code>export class CreatePostDto {
+  @ApiProperty({ example: 'My first post', maxLength: 150 })
+  @IsString()
+  @Length(1, 150)
+  title: string;
+
+  @ApiProperty({ example: 'Hello world' })
+  @IsString()
+  body: string;
+}
+
+// update-post.dto.ts
+export class UpdatePostDto extends PartialType(CreatePostDto) {}</code></pre>
+<p><code>PartialType</code> from <code>@nestjs/swagger</code> makes every field optional and copies the docs over.</p>
+
+<h3>Step 4: write the response DTO</h3>
+<pre><code>export class PostResponseDto {
+  @ApiProperty({ example: '69afefc3-7ea5-4ecd-96a0-03ff837b3766' })
+  id: string;
+
+  @ApiProperty({ example: 'My first post' })
+  title: string;
+
+  @ApiProperty({ example: 'Hello world' })
+  body: string;
+
+  @ApiProperty({ example: '2026-12-15T16:41:31.430Z' })
+  createdAt: Date;
+}</code></pre>
+
+<h3>Step 5: write the service</h3>
+<p>Inject the repository, save or fetch records, map entities to the response DTO, and throw Nest exceptions for error cases:</p>
+<pre><code>async findOne(id: string) {
+  const post = await this.posts.findOne({ where: { id } });
+  if (!post) {
+    throw new NotFoundException('Post ' + id + ' not found');
+  }
+  return post;
+}</code></pre>
+
+<h3>Step 6: write the controller with full docs</h3>
+<pre><code>@ApiTags('posts')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('posts')
+export class PostsController {
+  constructor(private readonly postsService: PostsService) {}
+
+  @Post()
+  @ApiOperation({ summary: 'Create a post' })
+  @ApiCreatedResponse({ type: PostResponseDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto })
+  create(@Body() dto: CreatePostDto) {
+    return this.postsService.create(dto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'List all posts' })
+  @ApiOkResponse({ type: [PostResponseDto] })
+  findAll() {
+    return this.postsService.findAll();
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get one post by id' })
+  @ApiParam({ name: 'id', example: '69afefc3-7ea5-4ecd-96a0-03ff837b3766' })
+  @ApiOkResponse({ type: PostResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.postsService.findOne(id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Update a post' })
+  @ApiOkResponse({ type: PostResponseDto })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePostDto) {
+    return this.postsService.update(id, dto);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete a post' })
+  @ApiNoContentResponse({ description: 'Post deleted' })
+  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  remove(@Param('id', ParseUUIDPipe) id: string) {
+    return this.postsService.remove(id);
+  }
+}</code></pre>
+
+<h3>Step 7: register the module and check</h3>
+<p>Add <code>PostsModule</code> to the <code>imports</code> list in <code>src/app.module.ts</code>, save, wait for the server to reload, then open <code>http://localhost:3000/docs</code>. Every endpoint should show its request body, response body, example values and error responses. If something looks wrong, open <code>/docs-json</code> and inspect the generated schema for that DTO.</p>
+
+<div class="good"><b>Quick memory hook</b>Entity = database shape. Create/Update DTO = input + validation + <code>@ApiProperty</code>. Response DTO = output + <code>@ApiProperty</code>. Controller = <code>@ApiOperation</code> + <code>@Api...Response({ type: ... })</code>.</div>
+
+<h2>7. The shortcut: the Swagger CLI plugin</h2>
+<p>Writing <code>@ApiProperty</code> by hand is the clearest way and works everywhere. Nest also offers a compiler plugin that reads your TypeScript types and validation decorators and generates the docs for you.</p>
+<p>Add it to <code>nest-cli.json</code>:</p>
+<pre><code>{
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "src",
+  "compilerOptions": {
+    "deleteOutDir": true,
+    "plugins": ["@nestjs/swagger"]
+  }
+}</code></pre>
+<p>Restart the dev server. The plugin runs during compilation, so existing decorators are no longer strictly required for simple fields. Things to remember:</p>
+<ul>
+  <li>It is a compile-time convenience. The decorators are still the foundation.</li>
+  <li>Generics, unions and complex nested types often still need explicit <code>@ApiProperty</code>.</li>
+  <li>Controller methods need explicit return types for the plugin to infer the response shape.</li>
+  <li>In an interview, say you know both. Explicit decorators show you understand what is generated.</li>
+</ul>
+
+<h2>8. Common mistakes to avoid</h2>
+<table>
+  <tr><th>Mistake</th><th>What happens</th><th>Fix</th></tr>
+  <tr><td>DTO has only validation decorators</td><td>Schema shows an empty object</td><td>Add <code>@ApiProperty</code> to every field</td></tr>
+  <tr><td>No response decorator on the handler</td><td>Response has no schema or examples</td><td>Add <code>@ApiOkResponse({ type: ... })</code> or the matching status decorator</td></tr>
+  <tr><td>Using the entity as the response type</td><td>Exposes internal fields like <code>passwordHash</code></td><td>Create a response DTO with only public fields</td></tr>
+  <tr><td>Using <code>@ApiResponse({ type: ... })</code> without <code>status</code></td><td>Attaches the schema to the wrong status</td><td>Give the status, or use the named decorator</td></tr>
+  <tr><td>Documenting an array as <code>type: UserResponseDto</code></td><td>Swagger shows one object instead of a list</td><td>Use <code>type: [UserResponseDto]</code></td></tr>
+  <tr><td>Forgetting <code>@ApiBearerAuth()</code></td><td>Authorize button does not attach the token</td><td>Add it on protected controllers or methods</td></tr>
+  <tr><td>Forgetting <code>@ApiQuery</code> for query params</td><td>Query params are missing from the page</td><td>Add one <code>@ApiQuery</code> per parameter</td></tr>
+  <tr><td>Editing docs and not refreshing</td><td>Old schema still shown</td><td>Wait for the dev server to reload, then refresh and check <code>/docs-json</code></td></tr>
+</table>
+
+<h2>9. Interview questions and short answers</h2>
+
+<div class="qa">
+  <div class="q">Q: What is Swagger and what is OpenAPI?</div>
+  <div class="a">OpenAPI is the standard specification that describes a REST API in JSON or YAML. Swagger UI is the interactive page that renders an OpenAPI document so people can read it and send test requests.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How does NestJS generate Swagger documentation?</div>
+  <div class="a">At startup, <code>SwaggerModule.createDocument</code> scans controllers, method decorators and DTO decorators, and builds an OpenAPI document. <code>SwaggerModule.setup</code> then serves the UI and JSON.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: What is the difference between <code>class-validator</code> decorators and Swagger decorators?</div>
+  <div class="a">Validation decorators enforce rules at runtime through <code>ValidationPipe</code>. Swagger decorators only describe the API in the generated docs. Good DTOs use both.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you document the request body?</div>
+  <div class="a">Give the controller parameter a DTO type with <code>@Body() dto: CreateUserDto</code>, and decorate each DTO field with <code>@ApiProperty</code>. For a non-DTO body, use <code>@ApiBody</code> with an explicit schema.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you document the response body?</div>
+  <div class="a">Create a response DTO class with <code>@ApiProperty</code> fields, then add a response decorator such as <code>@ApiOkResponse({ type: UserResponseDto })</code> or <code>@ApiCreatedResponse({ type: AuthResponseDto })</code>. For lists, use <code>type: [UserResponseDto]</code>.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Why use a separate response DTO instead of the database entity?</div>
+  <div class="a">Three reasons: security (never expose fields like password hashes), stability (database changes do not silently change the API contract), and clarity (clients see exactly what they receive).</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you document protected endpoints?</div>
+  <div class="a">Add <code>.addBearerAuth()</code> to <code>DocumentBuilder</code> once, then <code>@ApiBearerAuth()</code> on protected controllers or handlers. Swagger UI then shows a lock icon and an Authorize button.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: Where can you see the raw generated specification?</div>
+  <div class="a">At <code>/docs-json</code> when using <code>SwaggerModule.setup('docs', app, document)</code>. It is the fastest way to debug a missing or wrong schema.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: How do you document arrays, nested objects, pagination and errors?</div>
+  <div class="a">Arrays: <code>type: [Dto]</code>. Nested objects: <code>@ApiProperty({ type: OtherDto })</code>. Pagination: a wrapper DTO with <code>data</code> and <code>total</code>. Errors: a shared <code>ErrorResponseDto</code> referenced with <code>@ApiResponse({ status: 400, type: ErrorResponseDto })</code>.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: What does the Swagger CLI plugin do?</div>
+  <div class="a">It runs at compile time and automatically adds schema metadata from TypeScript types and validation decorators, reducing manual <code>@ApiProperty</code> usage. Complex types still need explicit decorators.</div>
+</div>
+
+<div class="qa">
+  <div class="q">Q: What decorators do you use most?</div>
+  <div class="a"><code>@ApiTags</code>, <code>@ApiOperation</code>, <code>@ApiProperty</code>, <code>@ApiPropertyOptional</code>, <code>@ApiOkResponse</code>, <code>@ApiCreatedResponse</code>, <code>@ApiResponse</code>, <code>@ApiParam</code>, <code>@ApiQuery</code>, <code>@ApiBearerAuth</code>.</div>
+</div>
+
+<h2>10. Practice checklist</h2>
+<p>Do these in order on your own project. Each one should take a few minutes and show up immediately in <code>/docs</code>.</p>
+<ul class="checklist">
+  <li>[ ] Add <code>@ApiProperty</code> to every field of <code>RegisterDto</code> and <code>LoginDto</code>. Refresh and confirm the example body appears.</li>
+  <li>[ ] Add <code>@ApiProperty</code> to <code>CreateUserDto</code>. Check that <code>UpdateUserDto</code> inherits the docs through <code>PartialType</code>.</li>
+  <li>[ ] Create <code>UserResponseDto</code> and <code>AuthResponseDto</code> and attach them to the auth handlers.</li>
+  <li>[ ] Create <code>ErrorResponseDto</code> and attach it to the 400, 401, 404 and 409 responses you already know.</li>
+  <li>[ ] Change <code>UsersController.findAll</code> to <code>@ApiOkResponse({ type: [UserResponseDto] })</code> and confirm it shows an array.</li>
+  <li>[ ] Use the Authorize button in Swagger with a real token and call <code>GET /api/auth/me</code> and <code>GET /api/users</code> from the page.</li>
+  <li>[ ] Run <code>nest g resource posts</code> and build the whole posts resource using the recipe in section 6 without notes.</li>
+  <li>[ ] Open <code>/docs-json</code> and find the schema for one of your DTOs. Confirm every field and example is present.</li>
+  <li>[ ] Optional: turn on the Swagger CLI plugin and compare the generated docs with your manual decorators.</li>
+</ul>
+
+<div class="good"><b>The one-sentence summary</b>Describe inputs with DTOs that carry both validation and <code>@ApiProperty</code>, describe outputs with separate response DTOs referenced by <code>@ApiOkResponse</code> / <code>@ApiCreatedResponse</code>, and document the error shape once and reuse it.</div>
+
+<div class="footer-note">
+  Built for the newnest project. Run the app with <code>npm run start:dev</code>, then open <code>http://localhost:3000/docs</code>.
+  The raw generated specification is at <code>http://localhost:3000/docs-json</code>.
+</div>
+</body>
+</html>
